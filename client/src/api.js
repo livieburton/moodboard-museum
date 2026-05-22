@@ -30,3 +30,11 @@ export async function searchByColor(hex) {
   if (!res.ok) throw new Error(data.error || `Color search failed (${res.status})`);
   return data;
 }
+
+export async function searchByMultipleColors(hexes, mode = 'any') {
+  const clean = hexes.map(h => h.replace(/^#/, '')).join(',');
+  const res = await fetch(`${BASE}/search/color?hexes=${encodeURIComponent(clean)}&mode=${mode}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `Color search failed (${res.status})`);
+  return data;
+}
