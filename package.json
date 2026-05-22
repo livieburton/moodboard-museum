@@ -25,6 +25,7 @@
     "dev:client": "vite",
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
     "build": "vite build",
+    "compress-db": "node scripts/compress-db.js",
     "start": "NODE_ENV=production node server/index.js"
   },
   "keywords": [

@@ -55,6 +55,16 @@ async function ensureDatabase() {
 ensureDatabase()
   .then(() => openDb())
   .then(({ db }) => {
+    // Apply museum column migration if the snapshot predates multi-museum support.
+    // Safe to run on every startup — skips immediately if the column already exists.
+    const tableInfo = db.exec('PRAGMA table_info(objects)');
+    const colNames  = tableInfo[0]?.values?.map((r) => r[1]) ?? [];
+    if (!colNames.includes('museum')) {
+      console.log('[db] Applying museum column migration…');
+      db.run("ALTER TABLE objects ADD COLUMN museum TEXT NOT NULL DEFAULT 'The Met'");
+      db.run('CREATE INDEX IF NOT EXISTS idx_objects_museum ON objects(museum)');
+    }
+
     // Build in-memory color index (non-blocking — empty index if no rows yet)
     loadColors(db);
     app.listen(PORT, () => {
