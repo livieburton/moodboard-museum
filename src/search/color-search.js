@@ -35,9 +35,27 @@ function loadColors(db) {
     return;
   }
 
-  // Load all color rows
+  // Load all color rows — exclude fragments and inlays (small isolated
+  // archaeological objects on plain backdrops that dominate color results).
   const colorStmt = db.prepare(
-    'SELECT object_id, l, a, b, weight FROM colors WHERE weight > 0 ORDER BY object_id'
+    `SELECT c.object_id, c.l, c.a, c.b, c.weight
+     FROM   colors c
+     INNER JOIN objects o ON o.object_id = c.object_id
+     WHERE  c.weight > 0
+       AND  NOT (
+              LOWER(o.title) LIKE '%fragment%'
+              AND LOWER(o.title) NOT LIKE '%textile%'
+              AND LOWER(o.title) NOT LIKE '%silk%'
+              AND LOWER(o.title) NOT LIKE '%embroid%'
+              AND LOWER(o.title) NOT LIKE '%woven%'
+              AND LOWER(o.title) NOT LIKE '%weav%'
+              AND LOWER(o.title) NOT LIKE '%tapestry%'
+              AND LOWER(o.title) NOT LIKE '%carpet%'
+              AND LOWER(o.title) NOT LIKE '%lace%'
+              AND LOWER(o.title) NOT LIKE '%fabric%'
+           )
+       AND  LOWER(o.title) NOT LIKE '%inlay%'
+     ORDER BY c.object_id`
   );
   colorStmt.bind([]);
   while (colorStmt.step()) {
@@ -53,17 +71,30 @@ function loadColors(db) {
     return;
   }
 
-  // Load metadata via JOIN (avoids a huge IN clause when index is large)
+  // Load metadata via JOIN — same fragment/inlay exclusion
   const metaStmt = db.prepare(
-    `SELECT DISTINCT o.object_id, o.title, o.artist_name,
+    `SELECT DISTINCT o.object_id, o.title, o.artist_name, o.department,
             o.primary_image_small, o.primary_image, o.link_resource
      FROM   objects o
-     INNER JOIN colors c ON c.object_id = o.object_id`
+     INNER JOIN colors c ON c.object_id = o.object_id
+     WHERE  NOT (
+              LOWER(o.title) LIKE '%fragment%'
+              AND LOWER(o.title) NOT LIKE '%textile%'
+              AND LOWER(o.title) NOT LIKE '%silk%'
+              AND LOWER(o.title) NOT LIKE '%embroid%'
+              AND LOWER(o.title) NOT LIKE '%woven%'
+              AND LOWER(o.title) NOT LIKE '%weav%'
+              AND LOWER(o.title) NOT LIKE '%tapestry%'
+              AND LOWER(o.title) NOT LIKE '%carpet%'
+              AND LOWER(o.title) NOT LIKE '%lace%'
+              AND LOWER(o.title) NOT LIKE '%fabric%'
+           )
+       AND  LOWER(o.title) NOT LIKE '%inlay%'`
   );
   metaStmt.bind([]);
   while (metaStmt.step()) {
     const row = metaStmt.getAsObject();
-    metaIndex.set(row.object_id, row);
+    metaIndex.set(row.object_id, { ...row, department: row.department || '' });
   }
   metaStmt.free();
 
@@ -88,10 +119,69 @@ function labChroma(a, b) {
  * @param {number} queryChroma
  * @returns {Array<{l,a,b,weight}>}
  */
-function relevantClusters(clusters, queryChroma) {
+/**
+ * @param {boolean} strict — true for multi-color search (min-cluster-distance
+ *   doesn't use weights, so we must filter by weight to stop calibration-bar
+ *   colour patches from matching). False for single-color (weighted-sum scoring
+ *   already marginalises tiny clusters, so no weight floor needed).
+ */
+function relevantClusters(clusters, queryChroma, strict = false) {
   if (queryChroma < 12) return clusters; // grey/neutral query: match everything
-  const chromatic = clusters.filter(c => labChroma(c.a, c.b) > 10);
+  // For chromatic queries: require real hue.
+  // In strict (multi-color) mode, also require meaningful pixel share (≥3%)
+  // to filter out colour-calibration ruler patches (~0.5–1% of pixels).
+  const chromatic = strict
+    ? clusters.filter(c => labChroma(c.a, c.b) > 10 && c.weight >= 0.03)
+    : clusters.filter(c => labChroma(c.a, c.b) > 10);
   return chromatic.length > 0 ? chromatic : clusters;
+}
+
+/**
+ * Score multiplier based on department — boosts paintings so they
+ * float above decorative objects with equally good color matches.
+ * Lower multiplier = better rank (scores are distances, lower = closer).
+ */
+/**
+ * @param {string}  dept
+ * @param {boolean} singleColor — true for single-color search (let pure color
+ *   matches win naturally); false for multi-color (boost paintings that carry
+ *   complex palettes).
+ */
+function deptMultiplier(dept, singleColor = false) {
+  if (!dept) return 1.0;
+  const d = dept.toLowerCase();
+
+  if (singleColor) {
+    // Single color: very light touch — let the closest color win.
+    // Slight painting nudge so they're not completely buried.
+    if (d.includes('paint')) return 0.85;
+    if (d.includes('drawing') || d.includes('print')) return 0.90;
+    return 1.0;
+  }
+
+  // Multi-color: strongly favour flat visual art; penalise single-hue objects
+  if (d.includes('paint')) return 0.40;
+  if (d.includes('drawing') || d.includes('print')) return 0.55;
+  if (d.includes('photograph')) return 0.60;
+  if (d.includes('medieval')) return 0.65;
+  if (d.includes('decorative') || d.includes('sculpture')) return 1.40;
+  if (d.includes('asian')) return 1.30;
+  if (d.includes('egyptian') || d.includes('ancient')) return 1.30;
+  return 1.0;
+}
+
+/**
+ * Remove duplicate titles from a scored+sorted results array,
+ * keeping only the highest-scoring (first) result per title.
+ */
+function deduplicate(results) {
+  const seen = new Set();
+  return results.filter(r => {
+    const key = (r.title || '').toLowerCase().trim();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /**
@@ -142,29 +232,23 @@ function searchByColor(labColor, limit = 48) {
   if (colorIndex.size === 0) return [];
 
   const { l: ql, a: qa, b: qb } = labColor;
-  const qChroma = labChroma(qa, qb);
   const scored = [];
 
   for (const [objectId, clusters] of colorIndex) {
-    // Use only chromatic clusters when the query has real hue,
-    // so grey/white museum backdrops don't inflate scores.
-    const pool = relevantClusters(clusters, qChroma);
-    // Weighted deltaE: sum of (weight_i * distance_i)
+    // Original weighted deltaE: use ALL clusters, weighted by pixel share.
+    // No dept multiplier, no cluster filtering — let the closest color win.
     let score = 0;
-    for (const cluster of pool) {
+    for (const cluster of clusters) {
       const dl = ql - cluster.l;
       const da = qa - cluster.a;
       const db = qb - cluster.b;
-      const deltaE = Math.sqrt(dl * dl + da * da + db * db);
-      score += cluster.weight * deltaE;
+      score += cluster.weight * Math.sqrt(dl * dl + da * da + db * db);
     }
     scored.push({ objectId, score });
   }
 
-  // Sort ascending (lower score = closer match)
   scored.sort((a, b) => a.score - b.score);
 
-  // Build result objects
   const results = [];
   for (let i = 0; i < Math.min(scored.length, limit); i++) {
     const { objectId } = scored[i];
@@ -271,24 +355,26 @@ function searchByMultipleColors(hexColors, mode = 'any', limit = 48) {
     // Use only chromatic clusters when the query has real hue so that grey/white
     // museum backdrops don't pollute the match.
     const closestPerColor = labColors.map(({ l: ql, a: qa, b: qb }) => {
-      const pool = relevantClusters(clusters, labChroma(qa, qb));
+      const pool = relevantClusters(clusters, labChroma(qa, qb), true); // multi-color: strict weight floor
       return Math.min(...pool.map(({ l, a, b }) => {
         const dl = ql - l, da = qa - a, db = qb - b;
         return Math.sqrt(dl * dl + da * da + db * db);
       }));
     });
 
-    const combinedScore = mode === 'any'
+    const rawScore = mode === 'any'
       ? Math.min(...closestPerColor)   // OR:  closest cluster to ANY query color
       : Math.max(...closestPerColor);  // AND: worst-match color sets the rank
 
-    scored.push({ objectId, score: combinedScore });
+    const meta = metaIndex.get(objectId);
+    const mult = deptMultiplier(meta?.department, false); // multi-color: strong painting boost
+    scored.push({ objectId, score: rawScore * mult });
   }
 
   scored.sort((a, b) => a.score - b.score);
 
-  return scored
-    .slice(0, limit)
+  const raw = scored
+    .slice(0, limit * 2)
     .map(({ objectId }) => {
       const meta = metaIndex.get(objectId);
       if (!meta) return null;
@@ -303,6 +389,8 @@ function searchByMultipleColors(hexColors, mode = 'any', limit = 48) {
       };
     })
     .filter(Boolean);
+
+  return deduplicate(raw).slice(0, limit);
 }
 
 module.exports = { loadColors, searchByColor, searchByMultipleColors, hexToLab, reRankByColor };

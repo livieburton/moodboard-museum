@@ -88,7 +88,7 @@ export default function HeroPage() {
           </p>
           <p style={{ marginTop: 14, fontSize: 19, fontStyle: 'italic',
                      fontFamily: 'var(--serif-body)', color: 'var(--text-secondary)' }}>
-            Every image here was made by a human.
+            Get inspired by something human.
           </p>
           <button className="hero__cta-text" onClick={() => navigate('/explore')}>
             Enter the archive <span aria-hidden>→</span>
