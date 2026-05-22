@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 
 export default function ArtworkCard({ artwork, onAdd, isAdded }) {
-  const { object_id, title, artist_name, year, primary_image_small, primary_image, link_resource } = artwork;
+  const { object_id, title, artist_name, year, primary_image_small, primary_image, link_resource, museum } = artwork;
   const imgSrc = primary_image_small || primary_image;
   const metUrl = link_resource || `https://www.metmuseum.org/art/collection/search/${object_id}`;
+  const museumLabel = museum || 'The Met';
   const [hidden, setHidden] = useState(false);
   const [visible, setVisible] = useState(false);
   const cardRef = useRef(null);
@@ -53,7 +54,7 @@ export default function ArtworkCard({ artwork, onAdd, isAdded }) {
           {artist_name}{year ? ` · ${year}` : ''}
         </span>
         <div className="artwork-card__footer">
-          <span className="mm-smallcaps">The Met</span>
+          <span className="mm-smallcaps">{museumLabel}</span>
           {onAdd && (
             <button
               className={`artwork-card__add${isAdded ? ' added' : ''}`}

@@ -1,6 +1,6 @@
 # Moodboard Museum
 
-CC0 art from the Met, organized by aesthetic.
+CC0 art from the world's great museums, organized by aesthetic.
 
 **[Live demo](#)** · Built with Node.js, React, SQLite, and the Anthropic API
 
@@ -26,13 +26,13 @@ Every result has a name, a date, and a story. You can cite it, research it, foll
 
 Gemini shows you what the internet thinks cottagecore looks like. Moodboard Museum shows you where cottagecore came from.
 
-Currently sourcing from the Metropolitan Museum of Art's Open Access collection (CC0). Additional museums coming soon.
+Currently sourcing from the Metropolitan Museum of Art and the Art Institute of Chicago — both CC0 open access collections.
 
 ## Why it's different
 
 AI image generators give you something that looks vaguely right. Moodboard Museum gives you Gustave Courbet.
 
-Most art archive search tools rely on exact keyword matching — they fail with vibe-based queries. Moodboard Museum uses an LLM to translate aesthetic language ("witchy botanicals", "brat summer") into structured metadata filters, then searches 200,000+ CC0-licensed works from the Met's open access collection.
+Most art archive search tools rely on exact keyword matching — they fail with vibe-based queries. Moodboard Museum uses an LLM to translate aesthetic language ("witchy botanicals", "brat summer") into structured metadata filters, then searches 250,000+ CC0-licensed works across multiple museum collections.
 
 Each result includes a plain-language explanation of why it matched — "Oil paintings and drawings · From 1600 to 1900 · Tagged with Portraits, Books, or Architecture" — so the tool feels curatorial rather than algorithmic.
 
@@ -42,7 +42,7 @@ Each result includes a plain-language explanation of why it matched — "Oil pai
 - **Free-text search** — type any aesthetic and the LLM interprets it into a recipe
 - **Match explanations** — every result tells you why it matched
 - **CC0 guaranteed** — only public domain works, filtered at ingest
-- **Met linkbacks** — every image links to its full record on metmuseum.org
+- **Museum linkbacks** — every image links to its full record on the source museum's site
 
 ## How it works
 
@@ -103,9 +103,62 @@ Until extraction is run, color search and the search-by-color tab still work via
 3. **Commit and push** — `git add data/moodboard.sqlite.snapshot.gz && git commit -m "Update DB snapshot" && git push`
 4. **Restart enrichment** — resume `npm run enrich` or `npm run extract-colors` locally; the deployed server decompresses the new snapshot on next start
 
+## Managing museum data
+
+### Updating an existing museum
+
+Re-run the museum's pipeline script at any time. All inserts are `INSERT OR REPLACE`, so existing records are updated and new ones are added — nothing is duplicated.
+
+**Met** — rebuild from the bulk CSV, then re-enrich image URLs:
+```bash
+npm run build-db -- path/to/MetObjects.csv
+npm run enrich
+```
+
+**Art Institute of Chicago** — pull the latest from their API:
+```bash
+npm run build-aic
+```
+
+After either update, re-run `npm run extract-colors` to process any newly added images, then follow the steps in "Deploying database updates".
+
+### Adding a new museum
+
+1. **Check licensing** — the museum's images must be CC0 (or equivalent). Good candidates: Rijksmuseum, Smithsonian, Cleveland Museum of Art, National Gallery of Art.
+
+2. **Add the `museum` column** if this is the first addition to an existing database:
+   ```bash
+   npm run migrate-museum
+   ```
+   Safe to run multiple times — skips if the column already exists.
+
+3. **Write a pipeline script** — use `src/pipeline/build-aic-db.js` as the template. Key things to adapt:
+   - Set a unique `ID_OFFSET` large enough that it can't collide with existing IDs. Met IDs go up to ~900k; AIC IDs are offset by 2,000,000. Use 4,000,000 for the next museum, 6,000,000 for the one after that, and so on.
+   - Set `MUSEUM_NAME` to the museum's display name — this is what appears in the UI on each artwork card.
+   - Map the museum's API fields to the shared schema columns (`title`, `artist_name`, `artist_bio`, `artist_nationality`, `object_date`, `begin_date`, `end_date`, `medium`, `classification`, `department`, `culture`, `period`, `credit_line`, `link_resource`, `primary_image`, `primary_image_small`).
+   - Construct `primary_image` and `primary_image_small` URLs at ingest time if the API provides an image ID (like AIC's IIIF `image_id`). This avoids a separate enrichment step.
+   - Keep inserts idempotent (`INSERT OR REPLACE`) and add a polite delay between API pages.
+
+4. **Add an npm script** to `package.json`:
+   ```json
+   "build-xyz": "node src/pipeline/build-xyz-db.js",
+   "build-xyz:test": "node src/pipeline/build-xyz-db.js --test"
+   ```
+
+5. **Test first**:
+   ```bash
+   node src/pipeline/build-xyz-db.js --test
+   ```
+   The `--test` flag should fetch a small sample and report the count without writing to the database.
+
+6. **Run the full pull**, then extract colors and deploy as normal.
+
+No UI changes are needed — `ArtworkCard` already reads the `museum` field dynamically.
+
 ## Data sources
 
-All artwork is from the [Metropolitan Museum of Art Open Access collection](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access), released under CC0. The Met asks that reproductions include a credit line linking back to the original object page — this site does so on every result.
+- **[Metropolitan Museum of Art](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access)** — Open Access collection, CC0. The Met asks that reproductions include a credit line linking back to the original object page — this site does so on every result.
+- **[Art Institute of Chicago](https://www.artic.edu/open-access)** — Open Access collection, CC0. Images served via their IIIF API.
 
 ## Acknowledgments
 

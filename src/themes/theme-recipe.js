@@ -20,6 +20,7 @@ const KNOWN_CLASSIFICATIONS = [
 ];
 
 const KNOWN_DEPARTMENTS = [
+  // Met departments
   'European Paintings', 'The American Wing', 'Asian Art',
   'Egyptian Art', 'Greek and Roman Art', 'Drawings and Prints',
   'Modern and Contemporary Art', 'Medieval Art', 'Islamic Art',
@@ -31,6 +32,12 @@ const KNOWN_DEPARTMENTS = [
   'Arts of Africa, Oceania, and the Americas',
   'Ancient Near Eastern Art',
   'Robert Lehman Collection',
+  // Art Institute of Chicago departments
+  'Prints and Drawings', 'Arts of Asia', 'Textiles',
+  'Applied Arts of Europe', 'Photography and Media',
+  'Arts of the Americas', 'Arts of Greece, Rome, and Byzantium',
+  'Painting and Sculpture of Europe', 'Arts of Africa',
+  'Architecture and Design', 'Modern Art',
 ];
 
 // These tags are excluded from ALL searches regardless of recipe.
@@ -207,7 +214,7 @@ const EXAMPLE_RECIPES = {
       tags: ['Landscapes', 'Flowers', 'Gardens', 'Animals', 'Farms', 'Sheep', 'Birds'],
       mediumKeywords: ['oil', 'watercolor', 'woodblock'],
       dateRange: { start: 1700, end: 1920 },
-      excludeDepartments: ['Asian Art'],
+      excludeDepartments: ['Asian Art', 'Arts of Asia'],
       excludeTags: ['Nudes', 'Mythology', 'Venus', 'Cupid', 'Battle', 'Military', 'American Civil War'],
       titleKeywords: ['cottage', 'garden', 'meadow', 'farm', 'pastoral', 'rural', 'wildflower', 'herbs'],
     },
@@ -272,7 +279,7 @@ const EXAMPLE_RECIPES = {
       classifications: ['Paintings', 'Prints'],
       tags: ['Seascapes', 'Ships', 'Waves', 'Fishing', 'Beaches', 'Boats', 'Sailors'],
       mediumKeywords: ['oil', 'watercolor', 'woodblock'],
-      excludeDepartments: ['Asian Art'],
+      excludeDepartments: ['Asian Art', 'Arts of Asia'],
       excludeTags: ['Battle', 'Military', 'Soldiers', 'Nudes', 'Mythology',
         'Shipwrecks', 'Storms'],
       titleKeywords: ['cottage', 'shore', 'beach', 'harbor', 'sea', 'coast',
