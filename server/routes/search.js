@@ -85,7 +85,7 @@ router.post('/', async (req, res) => {
     let data = await queryTheme(recipe, { limit: 200 });
     let results = data.results
       .filter((r) => r.is_public_domain === 1)
-      .map(({ is_public_domain: _, ...r }) => ({ ...r, museum: 'The Met' }));
+      .map(({ is_public_domain: _, ...r }) => ({ ...r, museum: r.museum || 'The Met' }));
 
     // ── Zero-result fallback ─────────────────────────────────────────────
     // If the recipe returned nothing, progressively relax constraints:
@@ -105,7 +105,7 @@ router.post('/', async (req, res) => {
         const fallbackData = await queryTheme(relaxed, { limit: 200 });
         const fallbackResults = fallbackData.results
           .filter((r) => r.is_public_domain === 1)
-          .map(({ is_public_domain: _, ...r }) => ({ ...r, museum: 'The Met' }));
+          .map(({ is_public_domain: _, ...r }) => ({ ...r, museum: r.museum || 'The Met' }));
 
         if (fallbackResults.length > 0) {
           data = fallbackData;
@@ -121,7 +121,7 @@ router.post('/', async (req, res) => {
           const fallbackData2 = await queryTheme(relaxed2, { limit: 200 });
           const fallbackResults2 = fallbackData2.results
             .filter((r) => r.is_public_domain === 1)
-            .map(({ is_public_domain: _, ...r }) => ({ ...r, museum: 'The Met' }));
+            .map(({ is_public_domain: _, ...r }) => ({ ...r, museum: r.museum || 'The Met' }));
           if (fallbackResults2.length > 0) {
             data = fallbackData2;
             results = fallbackResults2;

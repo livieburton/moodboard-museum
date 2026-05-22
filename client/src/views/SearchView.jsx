@@ -508,6 +508,11 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
       {/* ── Results ── */}
       {!loading && results !== null && (
         <>
+          {activeSlug && (
+            <h2 className="results-theme-heading">
+              {themes.find((t) => t.slug === activeSlug)?.label}
+            </h2>
+          )}
           {matchReason && (
             <div className="match-reason">
               {resultColorHexes.length > 0 && (

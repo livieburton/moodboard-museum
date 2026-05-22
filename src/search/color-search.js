@@ -73,7 +73,7 @@ function loadColors(db) {
 
   // Load metadata via JOIN — same fragment/inlay exclusion
   const metaStmt = db.prepare(
-    `SELECT DISTINCT o.object_id, o.title, o.artist_name, o.department,
+    `SELECT DISTINCT o.object_id, o.title, o.artist_name, o.department, o.museum,
             o.primary_image_small, o.primary_image, o.link_resource
      FROM   objects o
      INNER JOIN colors c ON c.object_id = o.object_id
@@ -94,7 +94,7 @@ function loadColors(db) {
   metaStmt.bind([]);
   while (metaStmt.step()) {
     const row = metaStmt.getAsObject();
-    metaIndex.set(row.object_id, { ...row, department: row.department || '' });
+    metaIndex.set(row.object_id, { ...row, department: row.department || '', museum: row.museum || 'The Met' });
   }
   metaStmt.free();
 
@@ -159,11 +159,14 @@ function deptMultiplier(dept, singleColor = false) {
     return 1.0;
   }
 
-  // Multi-color: strongly favour flat visual art; penalise single-hue objects
+  // Multi-color: strongly favour flat visual art; penalise single-hue objects.
+  // Textiles are checked before decorative arts — a woven fabric is exactly the
+  // kind of multi-color object we want to surface.
   if (d.includes('paint')) return 0.40;
   if (d.includes('drawing') || d.includes('print')) return 0.55;
   if (d.includes('photograph')) return 0.60;
   if (d.includes('medieval')) return 0.65;
+  if (d.includes('textile') || d.includes('fiber') || d.includes('ratti')) return 0.70;
   if (d.includes('decorative') || d.includes('sculpture')) return 1.40;
   if (d.includes('asian')) return 1.30;
   if (d.includes('egyptian') || d.includes('ancient')) return 1.30;
@@ -258,7 +261,7 @@ function searchByColor(labColor, limit = 48) {
       object_id:           objectId,
       title:               meta.title,
       artist_name:         meta.artist_name,
-      museum:              'The Met',
+      museum:              meta.museum || 'The Met',
       primary_image_small: meta.primary_image_small,
       primary_image:       meta.primary_image,
       link_resource:       meta.link_resource,
@@ -332,13 +335,14 @@ function reRankByColor(results, colorHex, colorWeight = 0.3) {
 /**
  * Search for artworks by multiple colors simultaneously.
  *
- * OR  mode: score each artwork by its best match to ANY query color.
- *           Returns the artworks closest to at least one selected color.
+ * OR  mode ('any'): score each color independently, then round-robin interleave
+ *   the per-color rankings so every selected color is represented evenly.
  *
- * AND mode: score each artwork by its WORST match across all query colors
- *           (minimax). Artworks containing all selected colors rise to the top.
+ * AND mode ('all'): score each artwork by its WORST match across all query colors
+ *   (minimax). Artworks containing all selected colors rise to the top. Artworks
+ *   clearly missing any color (worst deltaE > 35) are excluded entirely.
  *
- * @param {string[]}        hexColors  — Array of hex strings (1–4 colors)
+ * @param {string[]}        hexColors  — Array of hex strings (1–3 colors)
  * @param {'any'|'all'}     mode       — 'any' = OR, 'all' = AND
  * @param {number}          limit      — max results to return (default 48)
  * @returns {Array<object>}
@@ -348,26 +352,88 @@ function searchByMultipleColors(hexColors, mode = 'any', limit = 48) {
   if (hexColors.length === 1) return searchByColor(hexToLab(hexColors[0]), limit);
 
   const labColors = hexColors.map(hex => hexToLab(hex));
+
+  /** Build a result object from an objectId, or null if no metadata. */
+  function buildResult(objectId) {
+    const meta = metaIndex.get(objectId);
+    if (!meta) return null;
+    return {
+      object_id:           objectId,
+      title:               meta.title,
+      artist_name:         meta.artist_name,
+      museum:              meta.museum || 'The Met',
+      primary_image_small: meta.primary_image_small,
+      primary_image:       meta.primary_image,
+      link_resource:       meta.link_resource,
+    };
+  }
+
+  // ── OR mode: round-robin interleave per-color rankings ───────────────────
+  if (mode === 'any') {
+    // Score each artwork separately for each query color, producing one sorted
+    // list per color. Then interleave round-robin so every color contributes
+    // an equal share of the final results instead of the most-represented
+    // color dominating the top.
+    const perColor = labColors.map(({ l: ql, a: qa, b: qb }) => {
+      const qChroma = labChroma(qa, qb);
+      const colorScored = [];
+      for (const [objectId, clusters] of colorIndex) {
+        const pool = relevantClusters(clusters, qChroma, true);
+        const dist = Math.min(...pool.map(({ l, a, b }) => {
+          const dl = ql - l, da = qa - a, db = qb - b;
+          return Math.sqrt(dl * dl + da * da + db * db);
+        }));
+        const meta = metaIndex.get(objectId);
+        const mult = deptMultiplier(meta?.department, false);
+        colorScored.push({ objectId, score: dist * mult });
+      }
+      colorScored.sort((a, b) => a.score - b.score);
+      return colorScored;
+    });
+
+    // Round-robin: pick the next-best from each color in turn, skipping
+    // artworks already chosen (they may appear in multiple color lists).
+    const seen   = new Set();
+    const merged = [];
+    for (let i = 0; merged.length < limit * 2; i++) {
+      let addedAny = false;
+      for (const colorResults of perColor) {
+        if (i >= colorResults.length) continue;
+        const { objectId } = colorResults[i];
+        if (!seen.has(objectId)) {
+          seen.add(objectId);
+          merged.push(objectId);
+          addedAny = true;
+          if (merged.length >= limit * 2) break;
+        }
+      }
+      if (!addedAny) break;
+    }
+
+    const raw = merged.map(buildResult).filter(Boolean);
+    return deduplicate(raw).slice(0, limit);
+  }
+
+  // ── AND mode: minimax with distance cutoff ───────────────────────────────
+  // deltaE > 35 means the artwork clearly doesn't contain that color at all;
+  // exclude it so B&W or monochrome pieces don't pollute "match all" results.
+  const AND_DISTANCE_CUTOFF = 35;
   const scored = [];
 
   for (const [objectId, clusters] of colorIndex) {
-    // For each query color, find the CLOSEST individual cluster in this artwork.
-    // Use only chromatic clusters when the query has real hue so that grey/white
-    // museum backdrops don't pollute the match.
     const closestPerColor = labColors.map(({ l: ql, a: qa, b: qb }) => {
-      const pool = relevantClusters(clusters, labChroma(qa, qb), true); // multi-color: strict weight floor
+      const pool = relevantClusters(clusters, labChroma(qa, qb), true);
       return Math.min(...pool.map(({ l, a, b }) => {
         const dl = ql - l, da = qa - a, db = qb - b;
         return Math.sqrt(dl * dl + da * da + db * db);
       }));
     });
 
-    const rawScore = mode === 'any'
-      ? Math.min(...closestPerColor)   // OR:  closest cluster to ANY query color
-      : Math.max(...closestPerColor);  // AND: worst-match color sets the rank
+    const rawScore = Math.max(...closestPerColor); // worst match sets the rank
+    if (rawScore > AND_DISTANCE_CUTOFF) continue;  // clearly missing a color
 
     const meta = metaIndex.get(objectId);
-    const mult = deptMultiplier(meta?.department, false); // multi-color: strong painting boost
+    const mult = deptMultiplier(meta?.department, false);
     scored.push({ objectId, score: rawScore * mult });
   }
 
@@ -375,19 +441,7 @@ function searchByMultipleColors(hexColors, mode = 'any', limit = 48) {
 
   const raw = scored
     .slice(0, limit * 2)
-    .map(({ objectId }) => {
-      const meta = metaIndex.get(objectId);
-      if (!meta) return null;
-      return {
-        object_id:           objectId,
-        title:               meta.title,
-        artist_name:         meta.artist_name,
-        museum:              'The Met',
-        primary_image_small: meta.primary_image_small,
-        primary_image:       meta.primary_image,
-        link_resource:       meta.link_resource,
-      };
-    })
+    .map(({ objectId }) => buildResult(objectId))
     .filter(Boolean);
 
   return deduplicate(raw).slice(0, limit);

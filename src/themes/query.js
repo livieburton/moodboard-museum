@@ -155,9 +155,9 @@ function baseConditions(filters, params) {
   if (allExcludes.length > 0) {
     const phs = allExcludes.map(() => '?').join(', ');
     conditions.push(
-      `o.object_id NOT IN (SELECT object_id FROM object_tags WHERE tag IN (${phs}))`
+      `o.object_id NOT IN (SELECT object_id FROM object_tags WHERE LOWER(tag) IN (${phs}))`
     );
-    params.push(...allExcludes);
+    params.push(...allExcludes.map((t) => t.toLowerCase()));
   }
 
   if (filters.excludeDepartments && filters.excludeDepartments.length > 0) {
@@ -216,7 +216,7 @@ const SELECT_COLS = `
   o.object_date, o.begin_date, o.end_date, o.medium,
   o.classification, o.department, o.culture, o.is_highlight,
   o.link_resource, o.is_public_domain, o.primary_image,
-  o.primary_image_small, all_tags.tags`;
+  o.primary_image_small, o.museum, all_tags.tags`;
 
 /**
  * Primary query: tag-match candidates ordered by tag_match_count.
@@ -234,10 +234,10 @@ function buildQuery(filters, limit) {
       LEFT JOIN (
         SELECT object_id, COUNT(*) AS tag_match_count
         FROM object_tags
-        WHERE tag IN (${phs})
+        WHERE LOWER(tag) IN (${phs})
         GROUP BY object_id
       ) tm ON o.object_id = tm.object_id`;
-    params.push(...filters.tags); // must precede baseConditions() params
+    params.push(...filters.tags.map((t) => t.toLowerCase())); // must precede baseConditions() params
   }
 
   const conditions = baseConditions(filters, params);

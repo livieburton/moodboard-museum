@@ -174,12 +174,16 @@ function fetchBuffer(url, redirects = 5) {
   });
 }
 
-// Convert IIIF URLs to 200px thumbnail where possible
+// Convert IIIF URLs to 200px thumbnail where possible (reduces download size)
 function thumbUrl(src) {
   if (!src) return src;
-  // Standard IIIF pattern: .../full/full/0/... → .../full/200,/0/...
+  // Met IIIF patterns
   if (src.includes('/full/full/')) return src.replace('/full/full/', '/full/200,/');
   if (src.includes('/full/!800,800/')) return src.replace('/full/!800,800/', '/full/200,/');
+  // AIC IIIF pattern: replace any size spec (.../full/843,/... or /400,/ etc.)
+  if (src.includes('artic.edu/iiif')) {
+    return src.replace(/\/full\/[^/]+\/0\/default\.jpg$/, '/full/200,/0/default.jpg');
+  }
   return src;
 }
 
