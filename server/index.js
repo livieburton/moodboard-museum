@@ -2,6 +2,8 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const zlib = require('zlib');
+const https = require('https');
+const http = require('http');
 const { pipeline } = require('stream/promises');
 const { openDb } = require('../src/pipeline/db');
 const { loadColors } = require('../src/search/color-search');
@@ -28,48 +30,92 @@ if (process.env.NODE_ENV === 'production') {
 
 const PORT = process.env.PORT || 3001;
 
-// Minimum size (bytes) for a file to be considered a real database / real gz.
-// Git LFS pointer files are ~130 bytes; a real gz snapshot is 100 MB+.
-const MIN_DB_BYTES = 50 * 1024 * 1024;   // 50 MB
-const MIN_GZ_BYTES = 10 * 1024 * 1024;   // 10 MB
+// Minimum sizes to distinguish real files from Git LFS pointers (~134 bytes)
+// or zero-byte crash artifacts.
+const MIN_DB_BYTES = 50 * 1024 * 1024;  // 50 MB — real sqlite is 200 MB+
+const MIN_GZ_BYTES = 10 * 1024 * 1024;  // 10 MB — real gz is 100 MB+
+
+/**
+ * Download a file from a URL to a local path, following redirects.
+ * Shows a progress indicator. Used to fetch the database snapshot from
+ * GitHub Releases (or any public URL set in DATABASE_URL).
+ */
+function downloadFile(url, destPath, redirectsLeft = 10) {
+  return new Promise((resolve, reject) => {
+    if (redirectsLeft < 0) return reject(new Error('Too many redirects'));
+    const mod = url.startsWith('https') ? https : http;
+    mod.get(url, { headers: { 'User-Agent': 'MoodboardMuseum/1.0' } }, (res) => {
+      // Follow redirects (GitHub Releases uses several)
+      if (res.statusCode >= 301 && res.statusCode <= 308 && res.headers.location) {
+        res.resume();
+        return downloadFile(res.headers.location, destPath, redirectsLeft - 1)
+          .then(resolve, reject);
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        return reject(new Error(`HTTP ${res.statusCode} downloading database`));
+      }
+      const total    = parseInt(res.headers['content-length'] || '0', 10);
+      const file     = fs.createWriteStream(destPath);
+      let   received = 0;
+      res.on('data', (chunk) => {
+        received += chunk.length;
+        const mb  = (received  / 1024 / 1024).toFixed(0);
+        const tot = (total     / 1024 / 1024).toFixed(0);
+        process.stdout.write(total ? `\r  ${mb} / ${tot} MB` : `\r  ${mb} MB`);
+      });
+      res.pipe(file);
+      file.on('finish', () => file.close(() => { console.log(''); resolve(); }));
+      file.on('error', (err) => { try { fs.unlinkSync(destPath); } catch (_) {} reject(err); });
+      res.on('error',  (err) => { try { fs.unlinkSync(destPath); } catch (_) {} reject(err); });
+    }).on('error', reject);
+  });
+}
 
 async function ensureDatabase() {
   const dbPath = path.join(__dirname, '..', 'data', 'moodboard.sqlite');
   const gzPath = path.join(__dirname, '..', 'data', 'moodboard.sqlite.snapshot.gz');
 
-  // Only skip decompression if the existing sqlite looks like a real database.
-  // A stale empty file or a crash-loop leftover will be smaller than MIN_DB_BYTES.
+  // Skip decompression only if the sqlite file looks like a real database.
+  // Stale/empty files from crash loops are smaller than MIN_DB_BYTES.
   if (fs.existsSync(dbPath)) {
     const dbBytes = fs.statSync(dbPath).size;
     if (dbBytes >= MIN_DB_BYTES) {
       console.log(`Database found (${(dbBytes / 1024 / 1024).toFixed(0)} MB), skipping decompression.`);
       return;
     }
-    console.log(`Stale/empty database found (${dbBytes} bytes) — removing and redecompressing.`);
+    console.log(`Stale database (${dbBytes} bytes) — removing and starting fresh.`);
     fs.unlinkSync(dbPath);
   }
 
-  if (!fs.existsSync(gzPath)) {
-    console.error('ERROR: no database or compressed snapshot found at', gzPath);
-    process.exit(1);
+  // Check if the gz is real or a Git LFS pointer.
+  const gzExists = fs.existsSync(gzPath);
+  const gzBytes  = gzExists ? fs.statSync(gzPath).size : 0;
+  const gzIsReal = gzExists && gzBytes >= MIN_GZ_BYTES;
+
+  // If the gz is missing or is just an LFS pointer, try downloading it.
+  if (!gzIsReal) {
+    const dbUrl = process.env.DATABASE_URL;
+    if (!dbUrl) {
+      console.error('ERROR: No valid database snapshot found and DATABASE_URL is not set.');
+      console.error('Set DATABASE_URL to the public download URL of moodboard.sqlite.snapshot.gz');
+      console.error('(e.g. a GitHub Releases asset URL)');
+      process.exit(1);
+    }
+    console.log(`Downloading database snapshot from ${dbUrl}`);
+    fs.mkdirSync(path.dirname(gzPath), { recursive: true });
+    await downloadFile(dbUrl, gzPath);
   }
 
-  // Guard against Git LFS pointer files (happens when LFS objects aren't fetched).
-  const gzBytes = fs.statSync(gzPath).size;
-  if (gzBytes < MIN_GZ_BYTES) {
-    console.error(`ERROR: ${path.basename(gzPath)} is only ${gzBytes} bytes — looks like a Git LFS pointer, not the real snapshot.`);
-    console.error('Make sure Git LFS is enabled for this deployment.');
-    process.exit(1);
-  }
-
-  console.log(`Decompressing database snapshot (${(gzBytes / 1024 / 1024).toFixed(0)} MB compressed)…`);
+  const finalGzBytes = fs.statSync(gzPath).size;
+  console.log(`Decompressing snapshot (${(finalGzBytes / 1024 / 1024).toFixed(0)} MB)…`);
   await pipeline(
     fs.createReadStream(gzPath),
     zlib.createGunzip(),
     fs.createWriteStream(dbPath),
   );
   const mb = (fs.statSync(dbPath).size / 1024 / 1024).toFixed(0);
-  console.log(`Database decompressed (${mb} MB).`);
+  console.log(`Database ready (${mb} MB).`);
 }
 
 ensureDatabase()
