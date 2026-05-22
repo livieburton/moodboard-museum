@@ -7,8 +7,10 @@ dist/
 # All SQLite databases — rebuilt from snapshot on deploy, not committed
 data/*.sqlite
 
-# Uncompressed snapshot — the .gz version is committed instead
+# Database snapshots — too large for git; stored as a GitHub Release asset.
+# Set DATABASE_URL in your deployment environment to the download URL.
 data/moodboard.sqlite.snapshot
+data/moodboard.sqlite.snapshot.gz
 
 # Debug artifacts
 data/all-tags.txt
