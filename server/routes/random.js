@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { openDb } = require('../../src/pipeline/db');
+const { openDb } = require('../db');
 
 // Same block-list as query.js — exclude context-sensitive works from the mosaic
 const BLOCKED_IDS = [11116];
@@ -10,7 +10,7 @@ router.get('/', async (req, res) => {
 
   try {
     const { db } = await openDb();
-    const results = db.exec(`
+    const artworks = db.prepare(`
       SELECT object_id, title, primary_image_small, primary_image
       FROM objects
       WHERE is_public_domain = 1
@@ -20,17 +20,8 @@ router.get('/', async (req, res) => {
           OR  (primary_image   IS NOT NULL AND primary_image   != '')
         )
       ORDER BY RANDOM()
-      LIMIT ${limit}
-    `);
-
-    if (!results.length) return res.json({ results: [] });
-
-    const [{ columns, values }] = results;
-    const artworks = values.map((row) => {
-      const obj = {};
-      columns.forEach((col, i) => { obj[col] = row[i]; });
-      return obj;
-    });
+      LIMIT ?
+    `).all(limit);
 
     res.json({ results: artworks });
   } catch (err) {

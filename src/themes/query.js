@@ -16,7 +16,7 @@
  */
 
 const { PorterStemmer } = require('natural');
-const { openDb } = require('../pipeline/db');
+const { openDb } = require('../../server/db');
 const { validateRecipe, GLOBAL_EXCLUDE_TAGS } = require('./theme-recipe');
 
 // Objects excluded from all results regardless of recipe or tags.
@@ -304,14 +304,7 @@ function buildTitleQuery(filters, excludeIds, limit) {
 }
 
 function execQuery(db, sql, params) {
-  const stmt = db.prepare(sql);
-  stmt.bind(params);
-  const rows = [];
-  while (stmt.step()) {
-    rows.push(stmt.getAsObject());
-  }
-  stmt.free();
-  return rows;
+  return db.prepare(sql).all(params);
 }
 
 // --- main entry point -------------------------------------------------------
