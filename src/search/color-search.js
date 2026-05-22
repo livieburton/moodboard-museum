@@ -71,6 +71,30 @@ function loadColors(db) {
 }
 
 /**
+ * Chroma (colorfulness) of a LAB cluster: sqrt(a² + b²).
+ * Near-grey pixels have chroma < ~10; vivid colors > ~30.
+ */
+function labChroma(a, b) {
+  return Math.sqrt(a * a + b * b);
+}
+
+/**
+ * For a given query color, return only the "relevant" clusters from an artwork.
+ * If the query is chromatic (has real hue), we ignore near-grey/near-white
+ * background clusters so museum backdrops don't pollute color matching.
+ * Falls back to all clusters if no chromatic ones exist.
+ *
+ * @param {Array<{l,a,b,weight}>} clusters
+ * @param {number} queryChroma
+ * @returns {Array<{l,a,b,weight}>}
+ */
+function relevantClusters(clusters, queryChroma) {
+  if (queryChroma < 12) return clusters; // grey/neutral query: match everything
+  const chromatic = clusters.filter(c => labChroma(c.a, c.b) > 10);
+  return chromatic.length > 0 ? chromatic : clusters;
+}
+
+/**
  * Convert a hex color string to CIELAB.
  *
  * @param {string} hex — e.g. '#8B4513' or '8B4513'
@@ -118,12 +142,16 @@ function searchByColor(labColor, limit = 48) {
   if (colorIndex.size === 0) return [];
 
   const { l: ql, a: qa, b: qb } = labColor;
+  const qChroma = labChroma(qa, qb);
   const scored = [];
 
   for (const [objectId, clusters] of colorIndex) {
+    // Use only chromatic clusters when the query has real hue,
+    // so grey/white museum backdrops don't inflate scores.
+    const pool = relevantClusters(clusters, qChroma);
     // Weighted deltaE: sum of (weight_i * distance_i)
     let score = 0;
-    for (const cluster of clusters) {
+    for (const cluster of pool) {
       const dl = ql - cluster.l;
       const da = qa - cluster.a;
       const db = qb - cluster.b;
@@ -217,4 +245,64 @@ function reRankByColor(results, colorHex, colorWeight = 0.3) {
   return scored.map((x) => x.r);
 }
 
-module.exports = { loadColors, searchByColor, hexToLab, reRankByColor };
+/**
+ * Search for artworks by multiple colors simultaneously.
+ *
+ * OR  mode: score each artwork by its best match to ANY query color.
+ *           Returns the artworks closest to at least one selected color.
+ *
+ * AND mode: score each artwork by its WORST match across all query colors
+ *           (minimax). Artworks containing all selected colors rise to the top.
+ *
+ * @param {string[]}        hexColors  — Array of hex strings (1–4 colors)
+ * @param {'any'|'all'}     mode       — 'any' = OR, 'all' = AND
+ * @param {number}          limit      — max results to return (default 48)
+ * @returns {Array<object>}
+ */
+function searchByMultipleColors(hexColors, mode = 'any', limit = 48) {
+  if (colorIndex.size === 0 || hexColors.length === 0) return [];
+  if (hexColors.length === 1) return searchByColor(hexToLab(hexColors[0]), limit);
+
+  const labColors = hexColors.map(hex => hexToLab(hex));
+  const scored = [];
+
+  for (const [objectId, clusters] of colorIndex) {
+    // For each query color, find the CLOSEST individual cluster in this artwork.
+    // Use only chromatic clusters when the query has real hue so that grey/white
+    // museum backdrops don't pollute the match.
+    const closestPerColor = labColors.map(({ l: ql, a: qa, b: qb }) => {
+      const pool = relevantClusters(clusters, labChroma(qa, qb));
+      return Math.min(...pool.map(({ l, a, b }) => {
+        const dl = ql - l, da = qa - a, db = qb - b;
+        return Math.sqrt(dl * dl + da * da + db * db);
+      }));
+    });
+
+    const combinedScore = mode === 'any'
+      ? Math.min(...closestPerColor)   // OR:  closest cluster to ANY query color
+      : Math.max(...closestPerColor);  // AND: worst-match color sets the rank
+
+    scored.push({ objectId, score: combinedScore });
+  }
+
+  scored.sort((a, b) => a.score - b.score);
+
+  return scored
+    .slice(0, limit)
+    .map(({ objectId }) => {
+      const meta = metaIndex.get(objectId);
+      if (!meta) return null;
+      return {
+        object_id:           objectId,
+        title:               meta.title,
+        artist_name:         meta.artist_name,
+        museum:              'The Met',
+        primary_image_small: meta.primary_image_small,
+        primary_image:       meta.primary_image,
+        link_resource:       meta.link_resource,
+      };
+    })
+    .filter(Boolean);
+}
+
+module.exports = { loadColors, searchByColor, searchByMultipleColors, hexToLab, reRankByColor };
