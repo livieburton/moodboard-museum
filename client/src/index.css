@@ -668,6 +668,19 @@ body {
   box-shadow: 0 0 0 4px var(--bg), 0 0 0 5px var(--accent);
   border-color: var(--accent);
 }
+.color-swatch__remove {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 13px;
+  font-style: normal;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+  pointer-events: none;
+  line-height: 1;
+}
+.color-swatch__disc { position: relative; }
+.color-swatch.is-disabled { opacity: 0.35; cursor: not-allowed; }
 .color-swatch__label {
   font-family: var(--serif-body);
   font-style: italic;
@@ -675,6 +688,106 @@ body {
   color: var(--text-secondary);
 }
 .color-swatch.is-active .color-swatch__label { color: var(--text); font-weight: 600; }
+
+/* Selected color dots + toggle row */
+.color-match-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 1.25rem;
+}
+.color-match-row__dots {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.color-match-row__dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(0,0,0,0.12);
+  flex-shrink: 0;
+}
+
+/* AND/OR toggle */
+.color-match-toggle {
+  display: flex;
+  gap: 0;
+  width: fit-content;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.color-match-toggle__btn {
+  padding: 6px 16px;
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: none;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.color-match-toggle__btn + .color-match-toggle__btn {
+  border-left: 1px solid var(--border);
+}
+.color-match-toggle__btn.is-active {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Color select hint */
+.color-select-hint {
+  font-family: var(--serif-body);
+  font-style: italic;
+  font-size: 15px;
+  color: var(--text-muted);
+  margin: 0 0 14px;
+}
+
+/* Custom picker — full row below swatches */
+.color-picker-below {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+
+/* Add button in custom picker */
+.color-picker-add-btn {
+  padding: 8px 14px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+.color-picker-add-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Multiple color dots in result header */
+.match-reason-swatches {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.match-reason-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(0,0,0,0.1);
+  display: inline-block;
+  flex-shrink: 0;
+}
 .color-swatch__disc--rainbow {
   background: conic-gradient(from 0deg, #e8a0a0, #f4c2c2, #ffe227, #93b85a, #40e0d0, #0047ab, #b57edc, #e8a0a0);
   border: 1px dashed var(--text-muted);
@@ -1800,38 +1913,7 @@ body {
 }
 
 /* ── Custom color swatch group (disc + inline picker) ── */
-.color-swatch-custom-group {
-  display: contents; /* behaves as grid item normally */
-}
-.color-swatch-custom-group.is-open {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  grid-column: span 2;
-}
-.color-swatch-custom-group.is-open .color-picker-inline {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: 6px;
-}
-.color-swatch-custom-group.is-open .color-picker-swatch-wrapper {
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-}
-.color-swatch-custom-group.is-open .color-picker-swatch {
-  width: 36px;
-  height: 36px;
-}
-.color-swatch-custom-group.is-open .color-picker-hex-input {
-  flex: 1;
-  min-width: 0;
-  height: 36px;
-  font-size: 13px;
-  padding: 0 8px;
-}
+/* color-swatch-custom-group removed — picker now renders below the swatch row */
 
 /* ── Mobile page header (logo bar on explore/saved/about) ── */
 .mobile-header {

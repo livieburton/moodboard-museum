@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import ThemePicker from '../components/ThemePicker';
 import ArtworkCard from '../components/ArtworkCard';
-import { listThemes, queryTheme, searchFreeText, searchByColor } from '../api';
+import { listThemes, queryTheme, searchFreeText, searchByColor, searchByMultipleColors } from '../api';
 import useIsMobile from '../hooks/useIsMobile';
 
 const COLOR_DEBOUNCE_MS = 400;
@@ -55,8 +55,9 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
   const [colorMode, setColorMode] = useState(false);
   const [pickedColor, setPickedColor] = useState('#c97b3a');
   const [colorTextInput, setColorTextInput] = useState('');
-  const [activeCuratedHex, setActiveCuratedHex] = useState(null);
-  const [resultColorHex, setResultColorHex] = useState(null);
+  const [selectedColors, setSelectedColors] = useState([]); // [{hex, label}], max 4
+  const [colorMatchMode, setColorMatchMode] = useState('any');
+  const [resultColorHexes, setResultColorHexes] = useState([]); // [{hex,label}]
   const [colorPickerOpen, setColorPickerOpen] = useState(false);
   const [hexInput, setHexInput] = useState('');
   const [hexError, setHexError] = useState(false);
@@ -143,10 +144,10 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     }
   }
 
-  async function runColorSearch(hex, name) {
-    if (colorSearchInFlight.current) return;
+  async function runColorSearch(colors, mode) {
     colorSearchInFlight.current = true;
-    if (onTitleChange) onTitleChange(name || hex.toUpperCase());
+    const label = colors.length === 1 ? colors[0].label : `${colors.length} colors`;
+    if (onTitleChange) onTitleChange(label);
     setActiveSlug(null);
     setLoading(true);
     setError(null);
@@ -154,15 +155,45 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     setMatchReason('');
     setDisplayCount(48);
     try {
-      const data = await searchByColor(hex);
+      const hexes = colors.map(c => c.hex);
+      const data = hexes.length === 1
+        ? await searchByColor(hexes[0])
+        : await searchByMultipleColors(hexes, mode);
       setResults(data.results);
       setMatchReason(data.matchReason);
-      setResultColorHex(hex);
+      setResultColorHexes(colors);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
       colorSearchInFlight.current = false;
+    }
+  }
+
+  async function toggleColor(hex, label) {
+    const exists = selectedColors.find(c => c.hex === hex);
+    let updated;
+    if (exists) {
+      updated = selectedColors.filter(c => c.hex !== hex);
+    } else {
+      if (selectedColors.length >= 3) return;
+      updated = [...selectedColors, { hex, label }];
+    }
+    setSelectedColors(updated);
+    setColorTextInput('');
+    if (updated.length === 0) {
+      setResults(null);
+      setResultColorHexes([]);
+      return;
+    }
+    await runColorSearch(updated, colorMatchMode);
+  }
+
+  async function handleToggleMatchMode() {
+    const newMode = colorMatchMode === 'any' ? 'all' : 'any';
+    setColorMatchMode(newMode);
+    if (selectedColors.length > 1) {
+      await runColorSearch(selectedColors, newMode);
     }
   }
 
@@ -176,8 +207,8 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     setError(null);
     setResults(null);
     setMatchReason('');
-    setResultColorHex(null);
-    setActiveCuratedHex(null);
+    setResultColorHexes([]);
+    setSelectedColors([]);
     setPickedColor('#c97b3a');
     try {
       const data = await searchFreeText(q, { colorMode: true });
@@ -185,7 +216,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
       setMatchReason(data.matchReason);
       if (data.colorHex) {
         setPickedColor(data.colorHex);
-        setResultColorHex(data.colorHex);
+        setResultColorHexes([{ hex: data.colorHex, label: q }]);
       }
     } catch (err) {
       setError(err.message);
@@ -194,24 +225,13 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     }
   }
 
-  async function handleCuratedColorClick(hex, label) {
-    setActiveCuratedHex(hex);
-    setPickedColor(hex);
-    setColorTextInput('');
-    setColorPickerOpen(false);
-    setHexInput('');
-    setHexError(false);
-    await runColorSearch(hex, label);
-  }
-
   function handleNativeColorChange(e) {
     const hex = e.target.value;
     setHexInput(hex);
     setHexError(false);
     setPickedColor(hex);
-    setActiveCuratedHex(null);
     clearTimeout(colorDebounceRef.current);
-    colorDebounceRef.current = setTimeout(() => runColorSearch(hex), COLOR_DEBOUNCE_MS);
+    // Just update the preview; user clicks Add to commit
   }
 
   function handleHexInput(e) {
@@ -221,12 +241,17 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     if (/^#[0-9A-Fa-f]{6}$/.test(normalized)) {
       setHexError(false);
       setPickedColor(normalized);
-      setActiveCuratedHex(null);
-      clearTimeout(colorDebounceRef.current);
-      colorDebounceRef.current = setTimeout(() => runColorSearch(normalized), COLOR_DEBOUNCE_MS);
     } else {
       setHexError(raw.length > 0);
     }
+  }
+
+  async function handleAddCustomColor() {
+    const hex = pickedColor;
+    if (!hex || !/^#[0-9A-Fa-f]{6}$/.test(hex)) return;
+    const label = hexInput || hex.toUpperCase();
+    setColorPickerOpen(false);
+    await toggleColor(hex, label);
   }
 
   function handleClear() {
@@ -234,10 +259,10 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     setMatchReason('');
     setError(null);
     setActiveSlug(null);
-    setResultColorHex(null);
+    setResultColorHexes([]);
+    setSelectedColors([]);
     setSearchInput('');
     setColorTextInput('');
-    setActiveCuratedHex(null);
     setDisplayCount(48);
   }
 
@@ -248,12 +273,13 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     setError(null);
     setMatchReason('');
     setActiveSlug(null);
-    setResultColorHex(null);
+    setResultColorHexes([]);
+    setSelectedColors([]);
     setColorTextInput('');
-    setActiveCuratedHex(null);
     setColorPickerOpen(false);
     setHexInput('');
     setHexError(false);
+    setColorMatchMode('any');
   }
 
   // Split random artworks into 3 groups for "In the air" mosaics
@@ -275,7 +301,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
           <div className="mobile-results-bar__chip">
             <span className="mobile-results-bar__icon">⌕</span>
             <span className="mobile-results-bar__query">
-              {activeSlug ? themes.find((t) => t.slug === activeSlug)?.label : searchInput || colorTextInput || activeCuratedHex}
+              {activeSlug ? themes.find((t) => t.slug === activeSlug)?.label : searchInput || colorTextInput || selectedColors.map(c => c.label).join(' + ')}
             </span>
             <button className="mobile-results-bar__clear" onClick={handleClear} aria-label="Clear search">×</button>
           </div>
@@ -327,6 +353,15 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
             </form>
           ) : (
             <div className="color-search-section">
+              {/* Hint + selection count — above search bar */}
+              <p className="color-select-hint">
+                {selectedColors.length === 0
+                  ? 'Select up to 3 colors to combine'
+                  : selectedColors.length === 3
+                  ? '3 of 3 selected — deselect one to swap'
+                  : `${selectedColors.length} of 3 selected — add more to combine`}
+              </p>
+
               <form className="search-row" onSubmit={handleColorTextSearch}>
                 <input
                   className="search-row__input"
@@ -342,59 +377,97 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
                 </button>
               </form>
               <div className="color-swatches">
-                {CURATED_COLORS.map(({ label, hex }) => (
-                  <button
-                    key={hex}
-                    className={`color-swatch${activeCuratedHex === hex ? ' is-active' : ''}`}
-                    onClick={() => handleCuratedColorClick(hex, label)}
-                    title={label}
-                  >
-                    <span className="color-swatch__disc" style={{ background: hex }} />
-                    <span className="color-swatch__label">{label}</span>
-                  </button>
-                ))}
-                {/* Custom swatch: disc + inline picker when open */}
-                <div className={`color-swatch-custom-group${colorPickerOpen ? ' is-open' : ''}`}>
-                  <button className="color-swatch color-swatch--custom" onClick={() => setColorPickerOpen(!colorPickerOpen)}>
-                    <span className="color-swatch__disc color-swatch__disc--rainbow" />
-                    <span className="mm-smallcaps">{colorPickerOpen ? '×' : 'Custom'}</span>
-                  </button>
-                  {colorPickerOpen && (
-                    <div className="color-picker-inline">
-                      <div className="color-picker-swatch-wrapper">
-                        <div
-                          className="color-picker-swatch"
-                          style={{ background: hexInput === '' ? '#B5A48C' : pickedColor }}
-                        />
-                        <svg className="color-picker-eyedropper" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                          <path d="M13.5 2.5a2.121 2.121 0 0 1 3 3l-1.5 1.5-3-3 1.5-1.5ZM11 6 4.5 12.5l-.5 3.5 3.5-.5L14 9l-3-3Z" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-                          <circle cx="4.5" cy="15.5" r="1" fill="currentColor"/>
-                        </svg>
-                        <input
-                          ref={nativeColorRef}
-                          type="color"
-                          className="color-picker-native"
-                          value={hexInput === '' ? '#B5A48C' : pickedColor}
-                          onChange={handleNativeColorChange}
-                          disabled={loading}
-                          aria-label="Pick a color"
-                        />
-                      </div>
-                      <input
-                        type="text"
-                        className={`color-picker-hex-input${hexError ? ' error' : ''}`}
-                        placeholder="#B5A48C"
-                        value={hexInput}
-                        onChange={handleHexInput}
-                        maxLength={7}
-                        spellCheck={false}
-                        autoFocus
-                        disabled={loading}
-                      />
-                    </div>
-                  )}
-                </div>
+                {CURATED_COLORS.map(({ label, hex }) => {
+                  const isSelected = selectedColors.some(c => c.hex === hex);
+                  const isDisabled = !isSelected && selectedColors.length >= 3;
+                  return (
+                    <button
+                      key={hex}
+                      className={`color-swatch${isSelected ? ' is-active' : ''}${isDisabled ? ' is-disabled' : ''}`}
+                      onClick={() => !isDisabled && toggleColor(hex, label)}
+                      title={isDisabled ? 'Max 3 colors' : label}
+                    >
+                      <span className="color-swatch__disc" style={{ background: hex }}>
+                        {isSelected && <span className="color-swatch__remove" aria-hidden="true">✕</span>}
+                      </span>
+                      <span className="color-swatch__label">{label}</span>
+                    </button>
+                  );
+                })}
+                {/* Custom swatch button — picker opens below the row */}
+                <button className="color-swatch color-swatch--custom" onClick={() => setColorPickerOpen(!colorPickerOpen)}>
+                  <span className="color-swatch__disc color-swatch__disc--rainbow" />
+                  <span className="mm-smallcaps">{colorPickerOpen ? '×' : 'Custom'}</span>
+                </button>
               </div>
+
+              {/* Custom picker — full row below swatches */}
+              {colorPickerOpen && (
+                <div className="color-picker-below">
+                  <div className="color-picker-swatch-wrapper">
+                    <div
+                      className="color-picker-swatch"
+                      style={{ background: hexInput === '' ? '#B5A48C' : pickedColor }}
+                    />
+                    <svg className="color-picker-eyedropper" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <path d="M13.5 2.5a2.121 2.121 0 0 1 3 3l-1.5 1.5-3-3 1.5-1.5ZM11 6 4.5 12.5l-.5 3.5 3.5-.5L14 9l-3-3Z" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+                      <circle cx="4.5" cy="15.5" r="1" fill="currentColor"/>
+                    </svg>
+                    <input
+                      ref={nativeColorRef}
+                      type="color"
+                      className="color-picker-native"
+                      value={hexInput === '' ? '#B5A48C' : pickedColor}
+                      onChange={handleNativeColorChange}
+                      disabled={loading}
+                      aria-label="Pick a color"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    className={`color-picker-hex-input${hexError ? ' error' : ''}`}
+                    placeholder="#B5A48C"
+                    value={hexInput}
+                    onChange={handleHexInput}
+                    maxLength={7}
+                    spellCheck={false}
+                    autoFocus
+                    disabled={loading}
+                  />
+                  <button
+                    className="color-picker-add-btn"
+                    onClick={handleAddCustomColor}
+                    disabled={loading || hexError || !pickedColor}
+                  >
+                    Add color
+                  </button>
+                </div>
+              )}
+
+              {/* AND/OR toggle — shown when 2+ colors selected */}
+              {selectedColors.length >= 2 && (
+                <div className="color-match-row">
+                  <span className="color-match-row__dots" aria-hidden="true">
+                    {selectedColors.map(({ hex }) => (
+                      <span key={hex} className="color-match-row__dot" style={{ background: hex }} />
+                    ))}
+                  </span>
+                  <div className="color-match-toggle">
+                    <button
+                      className={`color-match-toggle__btn${colorMatchMode === 'any' ? ' is-active' : ''}`}
+                      onClick={() => colorMatchMode !== 'any' && handleToggleMatchMode()}
+                    >
+                      Match any
+                    </button>
+                    <button
+                      className={`color-match-toggle__btn${colorMatchMode === 'all' ? ' is-active' : ''}`}
+                      onClick={() => colorMatchMode !== 'all' && handleToggleMatchMode()}
+                    >
+                      Match all
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </>
@@ -437,16 +510,20 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
         <>
           {matchReason && (
             <div className="match-reason">
-              {resultColorHex && (
-                <span
-                  className="match-reason-swatch"
-                  style={{ background: resultColorHex, width: 18, height: 18, borderRadius: '50%', border: '1px solid rgba(0,0,0,0.1)', display: 'inline-block', flexShrink: 0 }}
-                  aria-hidden="true"
-                />
+              {resultColorHexes.length > 0 && (
+                <span className="match-reason-swatches" aria-hidden="true">
+                  {resultColorHexes.map(({ hex }) => (
+                    <span
+                      key={hex}
+                      className="match-reason-swatch"
+                      style={{ background: hex }}
+                    />
+                  ))}
+                </span>
               )}
               <span className="mm-smallcaps mm-smallcaps--wide mm-smallcaps--accent">Matched on ·</span>
               <p className="match-reason__text">{matchReason}</p>
-              {!resultColorHex && (
+              {!resultColorHexes.length && (
                 <span className="match-reason__count">
                   {displayCount < results.length
                     ? `Showing ${displayCount} of ${results.length} artworks`
