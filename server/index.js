@@ -5,7 +5,7 @@ const zlib = require('zlib');
 const https = require('https');
 const http = require('http');
 const { pipeline } = require('stream/promises');
-const { openDb } = require('../src/pipeline/db');
+const { openDb } = require('./db');
 const { loadColors } = require('../src/search/color-search');
 
 const app = express();
@@ -123,12 +123,11 @@ ensureDatabase()
   .then(({ db }) => {
     // Apply museum column migration if the snapshot predates multi-museum support.
     // Safe to run on every startup — skips immediately if the column already exists.
-    const tableInfo = db.exec('PRAGMA table_info(objects)');
-    const colNames  = tableInfo[0]?.values?.map((r) => r[1]) ?? [];
+    const colNames = db.prepare('PRAGMA table_info(objects)').all().map((r) => r.name);
     if (!colNames.includes('museum')) {
       console.log('[db] Applying museum column migration…');
-      db.run("ALTER TABLE objects ADD COLUMN museum TEXT NOT NULL DEFAULT 'The Met'");
-      db.run('CREATE INDEX IF NOT EXISTS idx_objects_museum ON objects(museum)');
+      db.exec("ALTER TABLE objects ADD COLUMN museum TEXT NOT NULL DEFAULT 'The Met'");
+      db.exec('CREATE INDEX IF NOT EXISTS idx_objects_museum ON objects(museum)');
     }
 
     // Build in-memory color index (non-blocking — empty index if no rows yet)

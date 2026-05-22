@@ -29,15 +29,15 @@ function loadColors(db) {
   metaIndex  = new Map();
 
   // Check the table exists before querying — production DB may not have it yet.
-  const tableCheck = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='colors'");
-  if (!tableCheck.length || !tableCheck[0].values.length) {
+  const tableCheck = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='colors'").get();
+  if (!tableCheck) {
     console.log('[color-search] colors table not found — color features disabled until migration runs.');
     return;
   }
 
   // Load all color rows — exclude fragments and inlays (small isolated
   // archaeological objects on plain backdrops that dominate color results).
-  const colorStmt = db.prepare(
+  const colorRows = db.prepare(
     `SELECT c.object_id, c.l, c.a, c.b, c.weight
      FROM   colors c
      INNER JOIN objects o ON o.object_id = c.object_id
@@ -56,15 +56,13 @@ function loadColors(db) {
            )
        AND  LOWER(o.title) NOT LIKE '%inlay%'
      ORDER BY c.object_id`
-  );
-  colorStmt.bind([]);
-  while (colorStmt.step()) {
-    const row = colorStmt.getAsObject();
+  ).all();
+
+  for (const row of colorRows) {
     const id = row.object_id;
     if (!colorIndex.has(id)) colorIndex.set(id, []);
     colorIndex.get(id).push({ l: row.l, a: row.a, b: row.b, weight: row.weight });
   }
-  colorStmt.free();
 
   if (colorIndex.size === 0) {
     console.log('[color-search] No color data found — color search will return empty results.');
@@ -72,7 +70,7 @@ function loadColors(db) {
   }
 
   // Load metadata via JOIN — same fragment/inlay exclusion
-  const metaStmt = db.prepare(
+  const metaRows = db.prepare(
     `SELECT DISTINCT o.object_id, o.title, o.artist_name, o.department, o.museum,
             o.primary_image_small, o.primary_image, o.link_resource
      FROM   objects o
@@ -90,13 +88,11 @@ function loadColors(db) {
               AND LOWER(o.title) NOT LIKE '%fabric%'
            )
        AND  LOWER(o.title) NOT LIKE '%inlay%'`
-  );
-  metaStmt.bind([]);
-  while (metaStmt.step()) {
-    const row = metaStmt.getAsObject();
+  ).all();
+
+  for (const row of metaRows) {
     metaIndex.set(row.object_id, { ...row, department: row.department || '', museum: row.museum || 'The Met' });
   }
-  metaStmt.free();
 
   console.log(`[color-search] Loaded ${colorIndex.size} objects into color index.`);
 }
