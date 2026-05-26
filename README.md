@@ -8,9 +8,9 @@ CC0 art from the world's great museums, organized by aesthetic.
 
 ## What it is
 
-Moodboard Museum bridges internet aesthetics and art history. Type "dark academia" or "cottagecore" and it surfaces real, human-made artwork from the Metropolitan Museum of Art's permanent collection — not AI-generated images.
+Moodboard Museum bridges internet aesthetics and art history. Type "dark academia" or "cottagecore" and it surfaces real, human-made artwork from the Metropolitan Museum of Art and the Art Institute of Chicago — not AI-generated images.
 
-Every result is a real artwork with a known artist, date, and provenance. Every image is CC0-licensed and links back to its page on metmuseum.org.
+Every result is a real artwork with a known artist, date, and provenance. Every image is CC0-licensed and links back to its full record on the source museum's site.
 
 ## Why Moodboard Museum?
 
@@ -46,11 +46,13 @@ Each result includes a plain-language explanation of why it matched — "Oil pai
 
 ## How it works
 
-1. **Data pipeline** — downloads the Met's bulk CSV (470k objects), filters to ~248k public domain works, loads into SQLite
-2. **Image enrichment** — calls the Met API to populate image URLs, with caching and resumability
-3. **Theme recipes** — structured filter objects that map aesthetics to metadata (classifications, tags, date ranges, medium keywords)
-4. **LLM translator** — for free-text queries, Claude interprets the aesthetic and returns a validated recipe in the same format as curated themes
-5. **Query engine** — turns recipes into ranked SQL queries, returning results with match explanations
+1. **Data pipeline** — two sources, same hybrid approach:
+   - **Met** — bulk CSV (~470k objects) filtered to ~248k public domain works via the `isPublicDomain` flag, loaded into SQLite, then enriched with image URLs via the Met API (one call per object, disk-cached and resumable)
+   - **AIC** — AIC public API (~130k objects) filtered to ~60k public domain works via the `is_public_domain` flag; IIIF image URLs are constructed directly from the `image_id` field at ingest, so no separate enrichment step is needed
+   - Both flags serve the same role: the CC0 gate applied at ingest so non-public-domain works never enter the database
+2. **Theme recipes** — structured filter objects that map aesthetics to metadata (classifications, tags, date ranges, medium keywords)
+3. **LLM translator** — for free-text queries, Claude interprets the aesthetic and returns a validated recipe in the same format as curated themes
+4. **Query engine** — turns recipes into ranked SQL queries, returning results with match explanations
 
 ## Tech stack
 
@@ -61,22 +63,23 @@ Each result includes a plain-language explanation of why it matched — "Oil pai
 
 ## Running locally
 
-
 ```bash
 # Install dependencies
 npm install
 
-# Build the database from the Met's bulk CSV
+# --- Met pipeline ---
 # Download MetObjects.csv from https://github.com/metmuseum/openaccess
 npm run build-db -- path/to/MetObjects.csv
+npm run enrich          # populates image URLs (resumable; can be stopped and restarted)
 
-# Enrich with image URLs
-npm run enrich
+# --- AIC pipeline ---
+npm run build-aic       # fetches ~60k CC0 works from the AIC public API
 
 # Start the dev server
 npm run dev
 ```
 
+Both pipelines write into the same SQLite database. Each object has a `museum` column that tracks its source (`"The Met"` or `"Art Institute of Chicago"`), which the UI uses for per-card attribution.
 
 Set `ANTHROPIC_API_KEY` in your environment for free-text search.
 
@@ -155,10 +158,14 @@ After either update, re-run `npm run extract-colors` to process any newly added 
 
 No UI changes are needed — `ArtworkCard` already reads the `museum` field dynamically.
 
+## Attribution
+
+Every artwork card links back to its full record on the source museum's site. The moodboard export overlays each image with a gradient-backed credit line showing the title, artist name, and museum — rendered at export time so the attribution travels with the image. Museum name is determined from the `link_resource` URL (metmuseum.org → The Met, artic.edu → Art Institute of Chicago).
+
 ## Data sources
 
-- **[Metropolitan Museum of Art](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access)** — Open Access collection, CC0. The Met asks that reproductions include a credit line linking back to the original object page — this site does so on every result.
-- **[Art Institute of Chicago](https://www.artic.edu/open-access)** — Open Access collection, CC0. Images served via their IIIF API.
+- **[Metropolitan Museum of Art](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access)** — Open Access collection, CC0. ~248,000 public domain works from the bulk CSV. The Met asks that reproductions include a credit line linking back to the original object page — this site does so on every result card and in moodboard exports.
+- **[Art Institute of Chicago](https://www.artic.edu/open-access)** — Open Access collection, CC0. ~60,000 public domain works sourced from the AIC public API. Images served via their IIIF API.
 
 ## Acknowledgments
 
