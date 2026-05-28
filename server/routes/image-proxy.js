@@ -25,7 +25,9 @@ router.get('/', async (req, res) => {
   }
 
   try {
-    const upstream = await fetch(url);
+    const upstream = await fetch(url, {
+      headers: { 'User-Agent': 'MoodboardMuseum/1.0 (moodboardmuseum.com)' },
+    });
     if (!upstream.ok) {
       return res.status(upstream.status).end();
     }
