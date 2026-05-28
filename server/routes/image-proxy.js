@@ -1,7 +1,10 @@
 const express = require('express');
 const router = express.Router();
 
-const ALLOWED_HOST = 'images.metmuseum.org';
+const ALLOWED_HOSTS = new Set([
+  'images.metmuseum.org', // The Met image CDN
+  'www.artic.edu',        // Art Institute of Chicago IIIF server
+]);
 
 router.get('/', async (req, res) => {
   const { url } = req.query;
@@ -17,7 +20,7 @@ router.get('/', async (req, res) => {
     return res.status(400).json({ error: 'invalid url' });
   }
 
-  if (parsed.hostname !== ALLOWED_HOST) {
+  if (!ALLOWED_HOSTS.has(parsed.hostname)) {
     return res.status(403).json({ error: 'url not allowed' });
   }
 
