@@ -487,14 +487,18 @@ const EXAMPLE_RECIPES = {
     description: 'Female power and confidence — portraits of women who commanded rooms.',
     filters: {
       classifications: ['Paintings', 'Prints'],
-      tags: ['Women', 'Portraits', 'Queens', 'Goddesses', 'Girls'],
+      // 'Portraits' intentionally excluded — it matches male portraits too.
+      // Women-specific tags cover both Met (Title Case) and AIC (lowercase).
+      tags: ['Women', 'Queens', 'Goddesses', 'Girls',
+             'Female figures', 'Females', 'Female',
+             'Portraits: female subject'],
       mediumKeywords: ['oil', 'engraving'],
       dateRange: { start: 1400, end: 1920 },
       excludeTags: ['Battle', 'Military', 'Nudes', 'Children', 'Infants',
         'Mother and Child', 'Mothers', 'Men', 'Boys', 'Male', 'Soldiers',
-        'Warriors', 'Knights', 'Hunting'],
+        'Warriors', 'Knights', 'Hunting', 'Portraits: male subject'],
     },
-    rationale: ['Paintings and prints', 'From 1400 to 1920', 'Tagged with Women, Portraits, Queens, or Goddesses', 'Excluding male subjects and military scenes'],
+    rationale: ['Paintings and prints', 'From 1400 to 1920', 'Tagged with Women, Queens, Goddesses, or Female figures', 'Excluding male subjects and military scenes'],
     source: 'curated',
   },
 

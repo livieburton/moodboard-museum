@@ -202,7 +202,7 @@ export default function MoodboardPanel({ artworks, onRemove, onReorder, onClose,
 
     placements.forEach(({ artwork }, i) => {
       const num = `${i + 1}.`;
-      const parts = [artwork.artist_name, artwork.title || 'Untitled', 'The Met'].filter(Boolean);
+      const parts = [artwork.artist_name, artwork.title || 'Untitled', artwork.museum || 'The Met'].filter(Boolean);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.font = '13px Georgia, serif';
@@ -316,7 +316,7 @@ export default function MoodboardPanel({ artworks, onRemove, onReorder, onClose,
 
               <ol className="moodboard-credits">
                 {artworks.map((artwork, i) => {
-                  const parts = [artwork.artist_name, artwork.title || 'Untitled', 'The Met'].filter(Boolean);
+                  const parts = [artwork.artist_name, artwork.title || 'Untitled', artwork.museum || 'The Met'].filter(Boolean);
                   return (
                     <li key={artwork.object_id} className="moodboard-credits__item">
                       <span className="moodboard-credits__num">{i + 1}.</span>
