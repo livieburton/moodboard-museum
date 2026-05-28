@@ -203,20 +203,12 @@ function baseConditions(filters, params) {
   return conditions;
 }
 
-/** The all_tags LEFT JOIN used by both queries. */
-const ALL_TAGS_JOIN = `
-  LEFT JOIN (
-    SELECT object_id, GROUP_CONCAT(tag, '|') AS tags
-    FROM object_tags
-    GROUP BY object_id
-  ) all_tags ON o.object_id = all_tags.object_id`;
-
 const SELECT_COLS = `
   o.object_id, o.title, o.artist_name, o.artist_nationality,
   o.object_date, o.begin_date, o.end_date, o.medium,
   o.classification, o.department, o.culture, o.is_highlight,
   o.link_resource, o.is_public_domain, o.primary_image,
-  o.primary_image_small, o.museum, all_tags.tags`;
+  o.primary_image_small, o.museum`;
 
 /**
  * Primary query: tag-match candidates ordered by tag_match_count.
@@ -254,7 +246,6 @@ function buildQuery(filters, limit) {
       ${tagScoreExpr} AS tag_match_count
     FROM objects o
     ${tagMatchJoin}
-    ${ALL_TAGS_JOIN}
     ${where}
     ORDER BY tag_match_count DESC, o.is_highlight DESC
     LIMIT ?
@@ -294,7 +285,6 @@ function buildTitleQuery(filters, excludeIds, limit) {
     SELECT ${SELECT_COLS},
       (0) AS tag_match_count
     FROM objects o
-    ${ALL_TAGS_JOIN}
     ${where}
     ORDER BY o.is_highlight DESC
     LIMIT ?
@@ -344,6 +334,21 @@ async function queryTheme(recipeInput, { limit = RETURN_LIMIT } = {}) {
   const mergedRows = [...tagRows];
   for (const row of titleRows) {
     if (!tagIdSet.has(row.object_id)) mergedRows.push(row);
+  }
+
+  // 3b. Fetch tags only for matched objects (not the full 307k-row GROUP_CONCAT).
+  if (mergedRows.length > 0) {
+    const allIds = mergedRows.map((r) => r.object_id);
+    const tagRows2 = db.prepare(
+      `SELECT object_id, GROUP_CONCAT(tag, '|') AS tags
+       FROM object_tags
+       WHERE object_id IN (${allIds.map(() => '?').join(',')})
+       GROUP BY object_id`
+    ).all(allIds);
+    const tagMap = new Map(tagRows2.map((r) => [r.object_id, r.tags]));
+    for (const row of mergedRows) {
+      row.tags = tagMap.get(row.object_id) || null;
+    }
   }
 
   // 4. Score each row: tag_match_count + title_match_count.
