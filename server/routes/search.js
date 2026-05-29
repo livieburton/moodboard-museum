@@ -8,7 +8,7 @@ const { getColorHex } = require('../../src/search/color-names');
 const { searchByColor, hexToLab, reRankByColor } = require('../../src/search/color-search');
 
 async function inferColorFromPhrase(phrase) {
-  const client = new Anthropic();
+  const client = new Anthropic({ timeout: 20_000 });
   const response = await client.messages.create({
     model: 'claude-haiku-4-5-20251001',
     max_tokens: 16,

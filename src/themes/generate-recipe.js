@@ -115,7 +115,7 @@ Rules:
 - Output ONLY the raw JSON object. No markdown, no explanation, no code fences.`;
 
 async function generateRecipe(userQuery) {
-  const client = new Anthropic();
+  const client = new Anthropic({ timeout: 20_000 });
   const response = await client.messages.create({
     model: 'claude-haiku-4-5-20251001',
     max_tokens: 1024,
