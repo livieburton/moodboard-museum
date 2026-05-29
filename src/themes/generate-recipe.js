@@ -140,9 +140,12 @@ async function generateRecipe(userQuery) {
     throw new Error('No text in model response');
   }
 
+  // Strip markdown code fences if the model ignores the "no fences" instruction.
+  const rawText = textBlock.text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+
   let parsed;
   try {
-    parsed = JSON.parse(textBlock.text.trim());
+    parsed = JSON.parse(rawText);
   } catch {
     throw new Error(`Model returned non-JSON: ${textBlock.text.slice(0, 200)}`);
   }
