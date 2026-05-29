@@ -130,7 +130,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     setError(null);
     setResults(null);
     setMatchReason('');
-    setResultColorHex(null);
+    setResultColorHexes([]);
     setDisplayCount(48);
     try {
       const data = await searchFreeText(q);
