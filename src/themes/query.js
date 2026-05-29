@@ -139,10 +139,50 @@ function diversify(rows, returnLimit) {
   return result;
 }
 
+// --- museum balancing -------------------------------------------------------
+
+/**
+ * Diversify results while keeping museums roughly equal in the final set.
+ * Runs diversify() independently on each museum's pool, then interleaves
+ * round-robin so neither museum dominates purely due to collection size.
+ * Falls back to standard diversify() if only one museum is represented.
+ */
+function balanceByMuseum(rows, returnLimit) {
+  const byMuseum = new Map();
+  for (const row of rows) {
+    const m = row.museum || 'The Met';
+    if (!byMuseum.has(m)) byMuseum.set(m, []);
+    byMuseum.get(m).push(row);
+  }
+
+  // Single museum — standard path, no change in behaviour.
+  if (byMuseum.size <= 1) return diversify(rows, returnLimit);
+
+  // Diversify each museum's pool independently (up to full returnLimit so
+  // each pool is as large as possible before interleaving).
+  const pools = [...byMuseum.values()].map((pool) => diversify(pool, returnLimit));
+
+  // Round-robin interleave: one result from each museum per pass.
+  const result = [];
+  const cursors = pools.map(() => 0);
+  while (result.length < returnLimit) {
+    let anyAdded = false;
+    for (let i = 0; i < pools.length; i++) {
+      if (cursors[i] < pools[i].length) {
+        result.push(pools[i][cursors[i]++]);
+        anyAdded = true;
+        if (result.length >= returnLimit) break;
+      }
+    }
+    if (!anyAdded) break;
+  }
+  return result;
+}
+
 // --- query building ---------------------------------------------------------
 
 /** Shared base conditions used by both tag-match and title-match queries. */
-function baseConditions(filters, params) {
+function baseConditions(filters, params, museum = null) {
   const conditions = ['o.is_public_domain = 1', 'o.primary_image IS NOT NULL'];
   if (BLOCKED_OBJECT_IDS.length > 0) {
     conditions.push(`o.object_id NOT IN (${BLOCKED_OBJECT_IDS.join(', ')})`);
@@ -200,6 +240,11 @@ function baseConditions(filters, params) {
     conditions.push('o.is_highlight = 1');
   }
 
+  if (museum) {
+    conditions.push('o.museum = ?');
+    params.push(museum);
+  }
+
   return conditions;
 }
 
@@ -216,7 +261,7 @@ const SELECT_COLS = `
  * Tag params must be pushed FIRST — the LEFT JOIN subquery appears before
  * the WHERE clause in SQL, so SQLite binds its ? placeholders first.
  */
-function buildQuery(filters, limit) {
+function buildQuery(filters, limit, museum = null) {
   const params = [];
   let tagMatchJoin = '';
 
@@ -232,7 +277,7 @@ function buildQuery(filters, limit) {
     params.push(...filters.tags.map((t) => t.toLowerCase())); // must precede baseConditions() params
   }
 
-  const conditions = baseConditions(filters, params);
+  const conditions = baseConditions(filters, params, museum);
 
   if (filters.tags && filters.tags.length > 0) {
     conditions.push('COALESCE(tm.tag_match_count, 0) >= 1');
@@ -259,9 +304,9 @@ function buildQuery(filters, limit) {
  * Uses LIKE on raw keyword words as a pre-filter; JS-side stemming does
  * the precise count. Excludes IDs already found by the tag query.
  */
-function buildTitleQuery(filters, excludeIds, limit) {
+function buildTitleQuery(filters, excludeIds, limit, museum = null) {
   const params = [];
-  const conditions = baseConditions(filters, params);
+  const conditions = baseConditions(filters, params, museum);
 
   // Title LIKE conditions — split multi-word keywords into individual words.
   const titleWords = [];
@@ -317,16 +362,34 @@ async function queryTheme(recipeInput, { limit = RETURN_LIMIT } = {}) {
   const { recipe } = validation;
   const { db } = await openDb();
 
-  // 1. Primary: tag-match candidates.
-  const { sql, params } = buildQuery(recipe.filters, FETCH_LIMIT);
-  const tagRows = execQuery(db, sql, params);
+  // Museums in the collection. Each gets an equal share of the fetch budget
+  // so the larger Met collection doesn't crowd out AIC results.
+  const MUSEUMS = ['The Met', 'Art Institute of Chicago'];
+  const PER_MUSEUM_FETCH = Math.ceil(FETCH_LIMIT / MUSEUMS.length);
 
-  // 2. Secondary: title-match candidates (only when recipe has titleKeywords).
+  // 1. Primary: tag-match candidates — fetched per museum with equal caps.
+  let tagRows = [];
+  for (const museum of MUSEUMS) {
+    const { sql, params } = buildQuery(recipe.filters, PER_MUSEUM_FETCH, museum);
+    tagRows = tagRows.concat(execQuery(db, sql, params));
+  }
+
+  // 2. Secondary: title-match candidates — also fetched per museum.
   let titleRows = [];
   if (recipe.filters.titleKeywords && recipe.filters.titleKeywords.length > 0) {
-    const tagIds = new Set(tagRows.map((r) => r.object_id));
-    const { sql: tSql, params: tParams } = buildTitleQuery(recipe.filters, tagIds, FETCH_LIMIT);
-    titleRows = execQuery(db, tSql, tParams);
+    const tagIdSet = new Set(tagRows.map((r) => r.object_id));
+    for (const museum of MUSEUMS) {
+      const { sql: tSql, params: tParams } = buildTitleQuery(
+        recipe.filters, tagIdSet, PER_MUSEUM_FETCH, museum,
+      );
+      const rows = execQuery(db, tSql, tParams);
+      for (const row of rows) {
+        if (!tagIdSet.has(row.object_id)) {
+          titleRows.push(row);
+          tagIdSet.add(row.object_id); // prevent duplicates across museum passes
+        }
+      }
+    }
   }
 
   // 3. Merge pools (tag rows take precedence for dedup).
@@ -378,7 +441,7 @@ async function queryTheme(recipeInput, { limit = RETURN_LIMIT } = {}) {
   );
 
   const matchReason = recipe.rationale.join(' · ');
-  const diversified = diversify(qualifiedRows, limit);
+  const diversified = balanceByMuseum(qualifiedRows, limit);
 
   return {
     theme: recipe.label,
