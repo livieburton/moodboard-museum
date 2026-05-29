@@ -69,7 +69,7 @@ const KNOWN_TAGS = [
 ];
 
 // The system prompt is stable across requests, so we cache it.
-const SYSTEM_PROMPT = `You translate aesthetic descriptions into structured art-search recipes for the Metropolitan Museum of Art collection.
+const SYSTEM_PROMPT = `You translate aesthetic descriptions into structured art-search recipes spanning two museum collections: the Metropolitan Museum of Art (Met) and the Art Institute of Chicago (AIC).
 
 Given a short phrase — which may describe a visual mood, aesthetic, book, film, TV show, historical period, place, artist, or cultural reference (e.g. "steampunk", "witchy botanicals", "The Brothers Karamazov", "Versailles", "ukiyo-e", "Film Noir", "Jane Austen") — translate it into the visual world it evokes and return a JSON object in this exact shape:
 
@@ -98,12 +98,13 @@ Rules:
 - tags MUST only use values from this list (exact case): ${KNOWN_TAGS.join(', ')}
 - classifications MUST only use values from this list (exact case): ${KNOWN_CLASSIFICATIONS.join(', ')}
 - departments MUST only use values from this list (exact case): ${KNOWN_DEPARTMENTS.join(', ')}
+- IMPORTANT: The Met and AIC use different department names for equivalent collections (e.g. Met's "European Paintings" ≠ AIC's "Painting and Sculpture of Europe"). Using a single department will silently exclude one museum. Therefore: OMIT departments entirely for broad aesthetic queries. Only use departments when the query is specifically about a single department's subject matter (e.g. "Egyptian Art", "Ancient Greece") — and in those cases include BOTH the Met and AIC equivalents if they exist.
 - For cultural references (books, films, shows, historical figures, places), focus on the VISUAL world they evoke — settings, objects, mood, era — not the literal origin. Good examples:
   • "The Brothers Karamazov" → tags: Christ, Saints, Monks, Suffering, Interiors (NOT culture:"Russian" — Met's Russian collection is mostly textiles/silverware)
   • "Lord of the Rings" → tags: Dragons, Castles, Warriors, Mythical Creatures, Forests, Mountains (NOT culture:"British" or "Norse" — this is fictional; use the imagery)
   • "Pride and Prejudice" → tags: Portraits, Gardens, Interiors, Couples, dateRange 1790-1840
   • "Blade Runner" → tags: Cities, Night, Rain, Architecture
-  • "Ancient Egypt" → tags: Hieroglyphs, Scarabs, Sphinx, Tombs, departments: Egyptian Art (here culture IS appropriate)
+  • "Ancient Egypt" → tags: Hieroglyphs, Scarabs, Sphinx, Tombs, departments: ["Egyptian Art", "Arts of Greece, Rome, and Byzantium"] (here culture IS appropriate)
 - excludeTags must also come from the same tag list above.
 - mediumKeywords are substrings matched against the raw medium field (e.g. "oil", "watercolor", "bronze", "silk", "engraving", "ink"). Only use common material words — do NOT use stylistic terms like "gilded", "tempera", "icon" as they rarely match.
 - cultures are geographic/ethnic origin strings (e.g. "French", "Japanese", "Egyptian"). Use ONLY when the geographic origin is genuinely the core of the aesthetic (e.g. "Japanese woodblock prints", "Ancient Egypt"). Never use cultures for fictional worlds, novels, films, or anything where the culture is inspiration rather than origin.
