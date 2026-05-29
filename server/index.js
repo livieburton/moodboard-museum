@@ -12,13 +12,23 @@ const app = express();
 app.set('trust proxy', 1);
 app.use(express.json());
 
+const PORT = process.env.PORT || 3001;
+
+// Tracks whether the DB and color index have finished loading.
+// API routes are gated behind this so callers get a fast 503 (not a hang)
+// during the cold-start window rather than waiting in silence.
+let serverReady = false;
+app.use('/api/', (_req, res, next) => {
+  if (!serverReady) return res.status(503).json({ error: 'Server is starting up — please try again in a moment.' });
+  next();
+});
+
 app.use('/api/themes', require('./routes/themes'));
 app.use('/api/search/color', require('./routes/color-search')); // must be before /api/search
 app.use('/api/search', require('./routes/search'));
 app.use('/api/random', require('./routes/random'));
 app.use('/api/image-proxy', require('./routes/image-proxy'));
 app.use('/api/stats', require('./routes/stats'));
-
 
 if (process.env.NODE_ENV === 'production') {
   const distDir = path.join(__dirname, '..', 'dist');
@@ -28,7 +38,13 @@ if (process.env.NODE_ENV === 'production') {
   });
 }
 
-const PORT = process.env.PORT || 3001;
+// Start listening immediately so Railway's health check passes right away.
+// The DB and color index finish loading in the background; API routes return
+// 503 until serverReady flips to true.
+app.listen(PORT, () => {
+  console.log(`Moodboard Museum server on http://localhost:${PORT} (loading database…)`);
+  console.log(process.env.ANTHROPIC_API_KEY ? 'API key loaded' : 'API KEY MISSING');
+});
 
 // Minimum sizes to distinguish real files from Git LFS pointers (~134 bytes)
 // or zero-byte crash artifacts.
@@ -132,10 +148,8 @@ ensureDatabase()
 
     // Build in-memory color index (non-blocking — empty index if no rows yet)
     loadColors(db);
-    app.listen(PORT, () => {
-      console.log(`Moodboard Museum server on http://localhost:${PORT}`);
-      console.log(process.env.ANTHROPIC_API_KEY ? 'API key loaded' : 'API KEY MISSING');
-    });
+    serverReady = true;
+    console.log('Server fully ready.');
   })
   .catch((err) => {
     console.error('Failed to start server:', err);
