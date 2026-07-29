@@ -8,39 +8,32 @@ CC0 art from the world's great museums, organized by aesthetic.
 
 ## What it is
 
-Moodboard Museum bridges internet aesthetics and art history. Type "dark academia" or "cottagecore" and it surfaces real, human-made artwork from the Metropolitan Museum of Art and the Art Institute of Chicago — not AI-generated images.
-
-Every result is a real artwork with a known artist, date, and provenance. Every image is CC0-licensed and links back to its full record on the source museum's site.
+Moodboard Museum bridges internet aesthetics and art history. Type "dark academia" or "cottagecore" and it surfaces real, human-made artwork from the Metropolitan Museum of Art and the Art Institute of Chicago. Every image is CC0-licensed and links back to its full record on the source museum's site.
 
 ## Why Moodboard Museum?
 
-Ask an AI image generator to make a "cottagecore moodboard" and you'll get thatched cottages, wildflowers in ceramic jugs, a woman reading by a window with a cat. It's beautiful. It's also exactly what you expected.
-
-That's how generative AI works: it learns to produce the statistical average of what the internet already agrees an aesthetic looks like. The result is consensus — polished, coherent, and completely unsurprising.
+Ask an AI image generator to make a "cottagecore moodboard" and you'll get thatched cottages, wildflowers in ceramic jugs, a woman reading by a window with a cat. It's technically what you asked for, but too literal to inspire you. That's how generative AI works: it learns to produce the statistical average of what the internet already agrees an aesthetic looks like. The result is consensus — polished, coherent, and unsurprising.
 
 Moodboard Museum runs in the opposite direction.
 
-Search "cottagecore" and you don't get a generated image that looks vaguely right. You get Frederic Church's Hudson River landscapes. Martin Johnson Heade's hummingbird over apple blossoms. A Winslow Homer watercolor of a Bermuda garden. Real paintings by real artists — and not the obvious ones. That's discovery, not generation.
+Search "cottagecore" and you don't get a generated image that looks generically correct. You get Frederic Church's Hudson River landscapes. Martin Johnson Heade's hummingbird over apple blossoms. A Winslow Homer watercolor of a Bermuda garden. Real paintings by real artists — and not the obvious ones. Instead of generating, you're discovering.
 
-Every result has a name, a date, and a story. You can cite it, research it, follow the thread from a TikTok aesthetic back through 200 years of art history. The feelings we associate with "cottagecore" or "dark academia" didn't emerge from nowhere — they have roots in real artistic traditions, and Moodboard Museum makes that lineage visible.
+Every result has a name, a date, and a story. You can cite it, research it, follow the thread from a TikTok aesthetic back through 200 years of art history. The feelings we associate with "cottagecore" or "dark academia" didn't just fall out of a coconut tree — they have roots in real artistic traditions, and Moodboard Museum makes that lineage visible.
 
-Gemini shows you what the internet thinks cottagecore looks like. Moodboard Museum shows you where cottagecore came from.
-
-Currently sourcing from the Metropolitan Museum of Art and the Art Institute of Chicago — both CC0 open access collections.
+Currently sourcing from the Metropolitan Museum of Art and the Art Institute of Chicago, with more to come.
 
 ## Why it's different
 
-AI image generators give you something that looks vaguely right. Moodboard Museum gives you Gustave Courbet.
-
-Most art archive search tools rely on exact keyword matching — they fail with vibe-based queries. Moodboard Museum uses an LLM to translate aesthetic language ("witchy botanicals", "brat summer") into structured metadata filters, then searches 250,000+ CC0-licensed works across multiple museum collections.
+Most art archive search tools rely on exact keyword matching, but they fail with vibe-based queries. Moodboard Museum uses an LLM to translate aesthetic language (think "plant mom" or "brat summer") into structured metadata filters, then searches 250,000+ CC0-licensed works.
 
 Each result includes a plain-language explanation of why it matched — "Oil paintings and drawings · From 1600 to 1900 · Tagged with Portraits, Books, or Architecture" — so the tool feels curatorial rather than algorithmic.
 
 ## Features
 
-- **Curated themes** — 13 preset aesthetics including Dark Academia, Cottagecore, Goblincore, Hygge, Cats, and Celestial
+- **Curated themes** — preset aesthetics including Dark Academia, Cottagecore, Goblincore, Hygge, Cats, and Celestial
 - **Free-text search** — type any aesthetic and the LLM interprets it into a recipe
 - **Match explanations** — every result tells you why it matched
+- **Color Matching** — identify works by specific colors or color pairings
 - **CC0 guaranteed** — only public domain works, filtered at ingest
 - **Museum linkbacks** — every image links to its full record on the source museum's site
 
@@ -169,4 +162,4 @@ Every artwork card links back to its full record on the source museum's site. Th
 
 ## Acknowledgments
 
-Built as a portfolio project. Inspired by the idea that the world's greatest museums have already made extraordinary art freely available — it just needs better search.
+Built as a portfolio project. Inspired by the idea that the world's greatest museums have already made extraordinary art freely available — they just need better search.
