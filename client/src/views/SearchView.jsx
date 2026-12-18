@@ -49,6 +49,9 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
   const [activeSlug, setActiveSlug] = useState(null);
   const [results, setResults] = useState(null);
   const [matchReason, setMatchReason] = useState('');
+  // Set only by keyword search, when the server says some results are works
+  // that appear only in searches about a difficult subject.
+  const [showNotice, setShowNotice] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [searchInput, setSearchInput] = useState('');
@@ -107,6 +110,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     setLoading(true);
     setError(null);
     setResults(null);
+    setShowNotice(false);
     setDisplayCount(48);
     try {
       const data = await queryTheme(slug);
@@ -129,6 +133,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     setLoading(true);
     setError(null);
     setResults(null);
+    setShowNotice(false);
     setMatchReason('');
     setResultColorHexes([]);
     setDisplayCount(48);
@@ -136,6 +141,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
       const data = await searchFreeText(q);
       setResults(data.results);
       setMatchReason(data.matchReason);
+      setShowNotice(data.showNotice === true);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -152,6 +158,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     setLoading(true);
     setError(null);
     setResults(null);
+    setShowNotice(false);
     setMatchReason('');
     setDisplayCount(48);
     try {
@@ -183,6 +190,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     setColorTextInput('');
     if (updated.length === 0) {
       setResults(null);
+      setShowNotice(false);
       setResultColorHexes([]);
       return;
     }
@@ -206,6 +214,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     setLoading(true);
     setError(null);
     setResults(null);
+    setShowNotice(false);
     setMatchReason('');
     setResultColorHexes([]);
     setSelectedColors([]);
@@ -256,6 +265,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
 
   function handleClear() {
     setResults(null);
+    setShowNotice(false);
     setMatchReason('');
     setError(null);
     setActiveSlug(null);
@@ -270,6 +280,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     const next = !colorMode;
     setColorMode(next);
     setResults(null);
+    setShowNotice(false);
     setError(null);
     setMatchReason('');
     setActiveSlug(null);
@@ -536,6 +547,16 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
                 </span>
               )}
             </div>
+          )}
+          {/* Shown only when a search about a difficult subject returned works
+              that are otherwise left out of browsing. Placed before the grid
+              so screen readers reach it first; never dismissable. */}
+          {showNotice && results.length > 0 && (
+            <p className="results-notice" role="note">
+              Some results may contain harmful stereotypes or violence. Works come from
+              museum collections and are shown here as part of the historical record.
+              Each one links to its museum page.
+            </p>
           )}
           {results.length === 0 ? (
             <div className="empty-state">
