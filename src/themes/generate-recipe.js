@@ -69,7 +69,7 @@ const KNOWN_TAGS = [
 ];
 
 // The system prompt is stable across requests, so we cache it.
-const SYSTEM_PROMPT = `You translate aesthetic descriptions into structured art-search recipes spanning two museum collections: the Metropolitan Museum of Art (Met) and the Art Institute of Chicago (AIC).
+const SYSTEM_PROMPT = `You translate aesthetic descriptions into structured art-search recipes spanning three museum collections: the Metropolitan Museum of Art (Met), the Art Institute of Chicago (AIC) and the National Gallery of Art in Washington (NGA).
 
 Given a short phrase — which may describe a visual mood, aesthetic, book, film, TV show, historical period, place, artist, or cultural reference (e.g. "steampunk", "witchy botanicals", "The Brothers Karamazov", "Versailles", "ukiyo-e", "Film Noir", "Jane Austen") — translate it into the visual world it evokes and return a JSON object in this exact shape:
 
@@ -98,7 +98,7 @@ Rules:
 - tags MUST only use values from this list (exact case): ${KNOWN_TAGS.join(', ')}
 - classifications MUST only use values from this list (exact case): ${KNOWN_CLASSIFICATIONS.join(', ')}
 - departments MUST only use values from this list (exact case): ${KNOWN_DEPARTMENTS.join(', ')}
-- IMPORTANT: The Met and AIC use different department names for equivalent collections (e.g. Met's "European Paintings" ≠ AIC's "Painting and Sculpture of Europe"). Using a single department will silently exclude one museum. Therefore: OMIT departments entirely for broad aesthetic queries. Only use departments when the query is specifically about a single department's subject matter (e.g. "Egyptian Art", "Ancient Greece") — and in those cases include BOTH the Met and AIC equivalents if they exist.
+- IMPORTANT: The Met, AIC and NGA use different department names for equivalent collections (e.g. Met's "European Paintings" ≠ AIC's "Painting and Sculpture of Europe" ≠ NGA's "Paintings"). Using a single department will silently exclude the other museums. Therefore: OMIT departments entirely for broad aesthetic queries. Only use departments when the query is specifically about a single department's subject matter (e.g. "Egyptian Art", "Ancient Greece") — and in those cases include the equivalent department from EVERY museum that has one. The NGA's departments are "Paintings", "Prints and Drawings", "Photographs", "Index of American Design" (watercolor renderings of American folk art and everyday objects) and "Sculpture and Decorative Arts".
 - For cultural references (books, films, shows, historical figures, places), focus on the VISUAL world they evoke — settings, objects, mood, era — not the literal origin. Good examples:
   • "The Brothers Karamazov" → tags: Christ, Saints, Monks, Suffering, Interiors (NOT culture:"Russian" — Met's Russian collection is mostly textiles/silverware)
   • "Lord of the Rings" → tags: Dragons, Castles, Warriors, Mythical Creatures, Forests, Mountains (NOT culture:"British" or "Norse" — this is fictional; use the imagery)

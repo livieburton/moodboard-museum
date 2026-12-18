@@ -4,6 +4,7 @@ const router = express.Router();
 const ALLOWED_HOSTS = new Set([
   'images.metmuseum.org', // The Met image CDN
   'www.artic.edu',        // Art Institute of Chicago IIIF server
+  'api.nga.gov',          // National Gallery of Art IIIF server
 ]);
 
 router.get('/', async (req, res) => {

@@ -38,6 +38,9 @@ const KNOWN_DEPARTMENTS = [
   'Arts of the Americas', 'Arts of Greece, Rome, and Byzantium',
   'Painting and Sculpture of Europe', 'Arts of Africa',
   'Architecture and Design', 'Modern Art',
+  // National Gallery of Art departments (our own labels; see build-nga-db.js).
+  // 'Prints and Drawings' and 'Photographs' above are shared with the NGA.
+  'Paintings', 'Index of American Design', 'Sculpture and Decorative Arts',
 ];
 
 // These tags are excluded from ALL searches regardless of recipe.

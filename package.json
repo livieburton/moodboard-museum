@@ -20,6 +20,8 @@
     "extract-colors": "node src/pipeline/extract-colors.js",
     "build-aic": "node src/pipeline/build-aic-db.js",
     "build-aic:test": "node src/pipeline/build-aic-db.js --test",
+    "build-nga": "node src/pipeline/build-nga-db.js",
+    "build-nga:test": "node src/pipeline/build-nga-db.js --test",
     "foundation": "npm run fixture && npm run build-db && npm run verify-db",
     "dev:server": "node server/index.js",
     "dev:client": "vite",

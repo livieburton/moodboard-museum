@@ -50,6 +50,9 @@ CREATE INDEX IF NOT EXISTS idx_objects_dates          ON objects(begin_date, end
 CREATE INDEX IF NOT EXISTS idx_objects_highlight      ON objects(is_highlight);
 CREATE INDEX IF NOT EXISTS idx_tags_tag               ON object_tags(tag);
 CREATE INDEX IF NOT EXISTS idx_tags_object            ON object_tags(object_id);
+-- Theme queries match tags case-insensitively (LOWER(tag) IN ...), which
+-- can't use idx_tags_tag. Without this, every theme query scans all tag rows.
+CREATE INDEX IF NOT EXISTS idx_tags_lower             ON object_tags(LOWER(tag), object_id);
 `;
 
 // The columns we pull out of the Met's CSV, in the order the loader maps them.

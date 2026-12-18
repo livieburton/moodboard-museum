@@ -146,6 +146,18 @@ ensureDatabase()
       db.exec('CREATE INDEX IF NOT EXISTS idx_objects_museum ON objects(museum)');
     }
 
+    // Case-insensitive tag index used by every theme and search query. Older
+    // snapshots don't have it; building it takes a few seconds, once.
+    const hasLowerTagIndex = db.prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'idx_tags_lower'"
+    ).get();
+    if (!hasLowerTagIndex) {
+      console.log('[db] Building lowercase tag index…');
+      const t0 = Date.now();
+      db.exec('CREATE INDEX IF NOT EXISTS idx_tags_lower ON object_tags(LOWER(tag), object_id)');
+      console.log(`[db] Lowercase tag index ready (${Date.now() - t0} ms).`);
+    }
+
     // Build in-memory color index (non-blocking — empty index if no rows yet)
     loadColors(db);
     serverReady = true;
