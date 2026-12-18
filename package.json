@@ -22,6 +22,7 @@
     "build-aic:test": "node src/pipeline/build-aic-db.js --test",
     "build-nga": "node src/pipeline/build-nga-db.js",
     "build-nga:test": "node src/pipeline/build-nga-db.js --test",
+    "build-flags": "node src/moderation/build-flags.js",
     "foundation": "npm run fixture && npm run build-db && npm run verify-db",
     "dev:server": "node server/index.js",
     "dev:client": "vite",
