@@ -824,6 +824,17 @@ body {
   font-size: 15px;
 }
 
+/* Context note above results of searches about a difficult subject.
+   Deliberately quiet: small text, no icon, no warning colors. */
+.results-notice {
+  max-width: 62ch;
+  margin: -12px 0 28px;
+  font-family: var(--serif-body);
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
 /* ── Masonry grid ── */
 
 @keyframes results-fade-in {

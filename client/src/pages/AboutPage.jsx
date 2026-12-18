@@ -36,11 +36,16 @@ export default function AboutPage() {
     },
     {
       mark: 'V',
+      title: 'Difficult history',
+      body: 'Museum collections include works that depict violence, slavery and racist stereotypes. I haven\'t removed them. They\'re left out of themes, color search and the homepage, and they appear when you search for those subjects. Those searches include a short notice above the results. Rules based on museum titles and tags decide this, so there will be mistakes. If something seems misplaced, please tell me.',
+    },
+    {
+      mark: 'VI',
       title: 'Pardon our dust',
       body: 'I\'m working on expanding the archive with more collections and capabilities — stay tuned!',
     },
     {
-      mark: 'VI',
+      mark: 'VII',
       title: 'Get in touch',
       body: `If you'd like to suggest an addition or contribute to the project, say hello on <a href="https://github.com/livieburton/moodboard-museum" style="${link}">GitHub</a> or find me on <a href="https://www.linkedin.com/in/olivia-h-burton/" style="${link}">LinkedIn</a> (mention Moodboard Museum if we don't know each other yet!).`,
     },
