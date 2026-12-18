@@ -31,12 +31,9 @@
 const fs = require('fs');
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
-const { parse } = require('csv-parse/sync');
 const { DB_PATH } = require('../pipeline/db');
+const { readFlagsFile, CSV_PATH, COLUMNS } = require('./flags-file');
 
-const CSV_PATH = path.join(__dirname, 'content-flags.csv');
-const COLUMNS = ['object_id', 'museum', 'title', 'object_date', 'link_resource', 'matched', 'override'];
-const OVERRIDE_VALUES = new Set(['', 'everywhere']);
 const DRY = process.argv.includes('--dry');
 
 // ─── Rules ───────────────────────────────────────────────────────────────────
@@ -95,26 +92,7 @@ function matchWork(row) {
 // ─── CSV ─────────────────────────────────────────────────────────────────────
 
 function readExisting() {
-  if (!fs.existsSync(CSV_PATH)) return new Map();
-  const records = parse(fs.readFileSync(CSV_PATH), {
-    columns: true, bom: true, skip_empty_lines: true, trim: true,
-  });
-  const rows = new Map();
-  for (const [i, r] of records.entries()) {
-    const line = i + 2;
-    const id = Number(r.object_id);
-    if (!Number.isInteger(id) || id <= 0) {
-      throw new Error(`content-flags.csv line ${line}: object_id "${r.object_id}" is not a number.`);
-    }
-    const override = (r.override || '').trim().toLowerCase();
-    if (!OVERRIDE_VALUES.has(override)) {
-      throw new Error(`content-flags.csv line ${line}: override "${r.override}" is not allowed. ` +
-        'Leave it blank, or write "everywhere".');
-    }
-    if (rows.has(id)) throw new Error(`content-flags.csv line ${line}: object_id ${id} appears twice.`);
-    rows.set(id, { ...r, object_id: id, override });
-  }
-  return rows;
+  return fs.existsSync(CSV_PATH) ? readFlagsFile(CSV_PATH) : new Map();
 }
 
 function csvField(v) {

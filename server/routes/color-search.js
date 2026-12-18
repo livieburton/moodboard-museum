@@ -18,6 +18,10 @@
 const express = require('express');
 const router = express.Router();
 const { searchByColor, searchByMultipleColors, hexToLab } = require('../../src/search/color-search');
+const { isSearchOnly } = require('../../src/moderation/levels');
+
+// Color search is browsing: only `everywhere` works.
+const BROWSE = { exclude: isSearchOnly };
 
 const HEX_RE = /^[0-9a-f]{6}$/;
 
@@ -38,7 +42,7 @@ router.get('/', (req, res) => {
         }
       }
       const validMode = mode === 'all' ? 'all' : 'any';
-      const results = searchByMultipleColors(rawList, validMode, limit);
+      const results = searchByMultipleColors(rawList, validMode, limit, BROWSE);
       const labels = rawList.map(h => `#${h.toUpperCase()}`).join(', ');
       const modeLabel = validMode === 'all' ? 'containing all of' : 'closest to';
       return res.json({
@@ -67,7 +71,7 @@ router.get('/', (req, res) => {
       return res.status(400).json({ error: 'Provide ?hex=RRGGBB, ?hexes=HEX,HEX, or ?l=&a=&b=' });
     }
 
-    const results = searchByColor(labColor, limit);
+    const results = searchByColor(labColor, limit, BROWSE);
     const displayHex = hex
       ? `#${String(hex).replace(/^#/, '').toUpperCase()}`
       : `LAB(${labColor.l.toFixed(0)}, ${labColor.a.toFixed(0)}, ${labColor.b.toFixed(0)})`;

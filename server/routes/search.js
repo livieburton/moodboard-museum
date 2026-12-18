@@ -6,6 +6,10 @@ const { generateRecipe } = require('../../src/themes/generate-recipe');
 const { queryTheme } = require('../../src/themes/query');
 const { getColorHex } = require('../../src/search/color-names');
 const { searchByColor, hexToLab, reRankByColor } = require('../../src/search/color-search');
+const { isSearchOnly } = require('../../src/moderation/levels');
+
+// Color results are browsing: only `everywhere` works.
+const BROWSE = { exclude: isSearchOnly };
 
 async function inferColorFromPhrase(phrase) {
   const client = new Anthropic({ timeout: 20_000 });
@@ -49,7 +53,7 @@ router.post('/', async (req, res) => {
       const colorMatch = getColorHex(query);
       if (colorMatch) {
         const labColor = hexToLab(colorMatch.hex);
-        const colorResults = searchByColor(labColor, 48);
+        const colorResults = searchByColor(labColor, 48, BROWSE);
         const displayName = colorMatch.name.replace(/\b\w/g, (c) => c.toUpperCase());
         return res.json({
           matchReason: colorResults.length > 0
@@ -66,7 +70,7 @@ router.post('/', async (req, res) => {
       const inferredHex = await inferColorFromPhrase(query);
       if (inferredHex) {
         const labColor = hexToLab(inferredHex);
-        const colorResults = searchByColor(labColor, 48);
+        const colorResults = searchByColor(labColor, 48, BROWSE);
         const displayName = query.replace(/\b\w/g, (c) => c.toUpperCase());
         return res.json({
           matchReason: colorResults.length > 0
@@ -134,14 +138,22 @@ router.post('/', async (req, res) => {
     if (recipe.colorHex) {
       // Inject color-matched artworks to fill up to 48 results, then re-rank so
       // on-theme + on-color results rise to the top and pure-color fills the gaps.
-      const labColor = hexToLab(recipe.colorHex);
-      const colorPool = searchByColor(labColor, 48);
-      const thematicIds = new Set(results.map((r) => r.object_id));
-      const injections = colorPool
-        .filter((r) => !thematicIds.has(r.object_id))
-        .slice(0, Math.max(0, 48 - results.length));
+      // A search about a difficult subject gets no off-topic color filler.
+      let injections = [];
+      if (!recipe.sensitiveTopic) {
+        const labColor = hexToLab(recipe.colorHex);
+        const colorPool = searchByColor(labColor, 48, BROWSE);
+        const thematicIds = new Set(results.map((r) => r.object_id));
+        injections = colorPool
+          .filter((r) => !thematicIds.has(r.object_id))
+          .slice(0, Math.max(0, 48 - results.length));
+      }
       results = reRankByColor([...results, ...injections], recipe.colorHex, 0.4);
     }
+
+    // One notice above the results when any returned work is search_only.
+    // Only searches with sensitiveTopic can return such works.
+    const showNotice = results.some((r) => isSearchOnly(r.object_id));
 
     res.json({
       theme: data.theme,
@@ -150,6 +162,7 @@ router.post('/', async (req, res) => {
       matchReason: data.matchReason,
       count: results.length,
       results,
+      showNotice,
       warnings: [...(data.warnings || []), ...warnings],
     });
   } catch (err) {
