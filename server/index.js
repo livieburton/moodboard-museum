@@ -7,6 +7,18 @@ const http = require('http');
 const { pipeline } = require('stream/promises');
 const { openDb } = require('./db');
 const { loadColors } = require('../src/search/color-search');
+const { loadFlags, initLevels } = require('../src/moderation/levels');
+
+// Read the content flags before anything else. If the file is missing or
+// invalid, stop here: the server must never run without them, because then
+// search-only works would appear on the homepage, in themes and color search.
+try {
+  const f = loadFlags();
+  console.log(`[levels] Content flags loaded: ${f.rows} rows, ${f.everywhere} overridden to everywhere.`);
+} catch (err) {
+  console.error(`\nERROR: ${err.message}\n`);
+  process.exit(1);
+}
 
 const app = express();
 app.set('trust proxy', 1);
@@ -157,6 +169,11 @@ ensureDatabase()
       db.exec('CREATE INDEX IF NOT EXISTS idx_tags_lower ON object_tags(LOWER(tag), object_id)');
       console.log(`[db] Lowercase tag index ready (${Date.now() - t0} ms).`);
     }
+
+    // Decide every work's level (search_only or everywhere) before serving.
+    const lv = initLevels(db);
+    console.log(`[levels] ${lv.searchOnly} works are search_only ` +
+      `(${lv.fromCsv} from content-flags.csv, ${lv.fromTags} from GLOBAL_EXCLUDE_TAGS).`);
 
     // Build in-memory color index (non-blocking — empty index if no rows yet)
     loadColors(db);

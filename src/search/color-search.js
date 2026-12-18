@@ -238,7 +238,7 @@ function rgbToLab(r, g, b) {
  * @param {number} limit — max results to return (default 48)
  * @returns {Array<object>} — ranked artwork objects, closest color first
  */
-function searchByColor(labColor, limit = 48) {
+function searchByColor(labColor, limit = 48, { exclude } = {}) {
   if (colorIndex.size === 0) return [];
 
   const { l: ql, a: qa, b: qb } = labColor;
@@ -258,9 +258,13 @@ function searchByColor(labColor, limit = 48) {
 
   scored.sort((a, b) => a.score - b.score);
 
+  // `exclude` drops works from what's returned (e.g. search_only works) while
+  // still filling the page; the color index itself is never changed, so
+  // getColorScore/reRankByColor keep working for every work.
   const results = [];
-  for (let i = 0; i < Math.min(scored.length, limit); i++) {
+  for (let i = 0; i < scored.length && results.length < limit; i++) {
     const { objectId } = scored[i];
+    if (exclude && exclude(objectId)) continue;
     const meta = metaIndex.get(objectId);
     if (!meta) continue;
     results.push({
@@ -342,13 +346,14 @@ function reRankByColor(results, colorHex, colorWeight = 0.3) {
  * @param {number}          limit      — max results to return (default 48)
  * @returns {Array<object>}
  */
-function searchByMultipleColors(hexColors, mode = 'any', limit = 48) {
+function searchByMultipleColors(hexColors, mode = 'any', limit = 48, { exclude } = {}) {
   if (colorIndex.size === 0 || hexColors.length === 0) return [];
-  if (hexColors.length === 1) return searchByColor(hexToLab(hexColors[0]), limit);
+  if (hexColors.length === 1) return searchByColor(hexToLab(hexColors[0]), limit, { exclude });
 
   const labColors = hexColors.map(hex => hexToLab(hex));
 
   function buildResult(objectId) {
+    if (exclude && exclude(objectId)) return null;
     const meta = metaIndex.get(objectId);
     if (!meta) return null;
     return {
@@ -390,6 +395,7 @@ function searchByMultipleColors(hexColors, mode = 'any', limit = 48) {
       for (const colorResults of perColor) {
         if (i >= colorResults.length) continue;
         const { objectId } = colorResults[i];
+        if (exclude && exclude(objectId)) continue;
         if (!seen.has(objectId)) {
           seen.add(objectId);
           merged.push(objectId);
@@ -409,6 +415,7 @@ function searchByMultipleColors(hexColors, mode = 'any', limit = 48) {
   const scored = [];
 
   for (const [objectId, clusters] of colorIndex) {
+    if (exclude && exclude(objectId)) continue;
     let rawScore = 0;
     for (const { l: ql, a: qa, b: qb } of labColors) {
       const pool = relevantClusters(clusters, labChroma(qa, qb), true);

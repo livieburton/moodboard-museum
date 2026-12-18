@@ -78,8 +78,10 @@ Given a short phrase — which may describe a visual mood, aesthetic, book, film
   "description": "One sentence describing the aesthetic.",
   "source": "llm",
   "colorHex": "#RRGGBB",
+  "sensitiveTopic": false,
   "filters": {
     "tags": ["tag1", "tag2"],
+    "titleKeywords": ["only when sensitiveTopic is true"],
     "excludeTags": ["tag3"],
     "classifications": ["..."],
     "departments": ["..."],
@@ -113,6 +115,13 @@ Rules:
 - rationale: 2-4 short phrases a person would read to understand why these results match
 - Use 2-6 tags. Omit any filter that doesn't clearly serve the aesthetic.
 - colorHex (optional): a 6-digit hex color for the dominant color the aesthetic most strongly evokes. Include this whenever the aesthetic has a meaningful color association — err on the side of including. Examples: "brat summer" → "#8ACE00", "barbie" → "#FF69B4", "barbiecore" → "#FF69B4", "ocean" → "#006994", "prairiecore" → "#C8A87D", "red velvet" → "#8B1A1A", "forest" → "#228B22", "golden hour" → "#FDB347", "midnight" → "#191970", "cobalt ceramics" → "#0047AB". Omit ONLY when the aesthetic genuinely spans many colors with no single dominant hue (e.g. "dark academia", "steampunk", "art nouveau", "cottagecore").
+- sensitiveTopic: true ONLY when the search is directly about a difficult subject: slavery, abolition, war, execution, racist imagery, or a person or event closely tied to them (e.g. "Frederick Douglass", "Harriet Tubman", "the Underground Railroad", "emancipation", "Gettysburg", "the Holocaust", "Jim Crow"). Otherwise false, which is the default. Moods and aesthetics are ALWAYS false, however dark they sound: "goth", "dark", "dark academia", "macabre", "memento mori", "Victorian mourning", "witchy", "grunge" are all false. When in doubt, false.
+- When sensitiveTopic is true:
+  • Also return "titleKeywords": 1-6 words or short names likely to appear in artwork titles (e.g. a person's name, "slave", "abolition", "emancipation", a battle's name). Many relevant works have no subject tags, so titles matter. A multi-word keyword matches only titles containing all its words.
+  • tags may also use "Slavery", "Slaves" and "African American", in addition to the list above.
+  • Leave out classifications and mediumKeywords, so no medium or object type is excluded.
+  • Never put the subject itself in excludeTags: no "Slavery", "Slaves", "African American", "American Civil War", "Wars", "Battles", "Execution", "Suffering" or similar. Works about the subject often carry exactly those tags. Usually omit excludeTags entirely.
+- When sensitiveTopic is false: do NOT return titleKeywords, and do NOT use the tags "Slavery", "Slaves" or "African American".
 - Output ONLY the raw JSON object. No markdown, no explanation, no code fences.`;
 
 async function generateRecipe(userQuery) {

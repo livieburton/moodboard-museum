@@ -24,7 +24,8 @@ router.get('/:slug', async (req, res) => {
   }
 
   try {
-    const result = await queryTheme(recipe, { limit: 200 });
+    // Curated themes are browsing: never include search_only works.
+    const result = await queryTheme({ ...recipe, sensitiveTopic: false }, { limit: 200 });
 
     // Hard public-domain gate at the API boundary. The DB ingest and query
     // engine already enforce this — this is the third and final check.

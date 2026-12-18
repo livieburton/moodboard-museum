@@ -43,9 +43,9 @@ const KNOWN_DEPARTMENTS = [
   'Paintings', 'Index of American Design', 'Sculpture and Decorative Arts',
 ];
 
-// These tags are excluded from ALL searches regardless of recipe.
-// Content that would be harmful or deeply inappropriate in an
-// aesthetic inspiration context.
+// Works with any of these tags are `search_only`: left out of the homepage,
+// themes, color search and ordinary searches, and shown only in searches
+// about a difficult subject. See src/moderation/levels.js.
 const GLOBAL_EXCLUDE_TAGS = [
   'Slavery', 'Slaves', 'Execution', 'Massacres', 'Prisoners',
   'Flagellation', 'Prostitutes', 'Corpses', 'Punishment',
@@ -154,6 +154,9 @@ function validateRecipe(input) {
       rationale,
       source,
       ...(colorHex ? { colorHex } : {}),
+      // Only a literal `true` counts: anything else means an ordinary search.
+      // Curated themes never set it. See src/moderation/levels.js.
+      sensitiveTopic: input.sensitiveTopic === true,
     },
     warnings: errors.filter((e) => e.startsWith('Note:')),
   };

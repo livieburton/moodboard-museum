@@ -1,20 +1,20 @@
 const express = require('express');
 const router = express.Router();
 const { openDb } = require('../db');
+const { ensureLevels, everywhereOnlySql } = require('../../src/moderation/levels');
 
-// Same block-list as query.js — exclude context-sensitive works from the mosaic
-const BLOCKED_IDS = [11116];
-
+// Homepage mosaic and banner: browsing, so only `everywhere` works.
 router.get('/', async (req, res) => {
   const limit = Math.min(parseInt(req.query.limit) || 20, 60);
 
   try {
     const { db } = await openDb();
+    ensureLevels(db);
     const artworks = db.prepare(`
       SELECT object_id, title, primary_image_small, primary_image
-      FROM objects
+      FROM objects o
       WHERE is_public_domain = 1
-        AND object_id NOT IN (${BLOCKED_IDS.join(',')})
+        AND ${everywhereOnlySql('o')}
         AND (
           (primary_image_small IS NOT NULL AND primary_image_small != '')
           OR  (primary_image   IS NOT NULL AND primary_image   != '')
