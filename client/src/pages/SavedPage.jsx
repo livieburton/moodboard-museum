@@ -197,7 +197,7 @@ export default function SavedPage({ moodboard = [], onRemove, onReorder, panelTi
 
     placements.forEach(({ artwork }, i) => {
       const num = `${i + 1}.`;
-      const parts = [artwork.artist_name, artwork.title || 'Untitled', 'The Met'].filter(Boolean);
+      const parts = [artwork.artist_name, artwork.title || 'Untitled', artwork.museum || 'The Met'].filter(Boolean);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.font = '13px Georgia, serif';

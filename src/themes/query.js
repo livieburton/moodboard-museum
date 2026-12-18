@@ -7,8 +7,8 @@
  * result so the UI can display it without extra work.
  *
  * Two-query strategy for title keyword matching:
- *   1. Tag-match query  — top FETCH_LIMIT rows by tag_match_count (existing)
- *   2. Title-match query — top FETCH_LIMIT rows matching title LIKE conditions
+ *   1. Tag-match query  — top PER_MUSEUM_FETCH rows per museum by tag_match_count
+ *   2. Title-match query — top PER_MUSEUM_FETCH rows per museum matching title LIKE conditions
  *      (only runs when recipe has titleKeywords; excludes IDs from query 1)
  * Both pools are merged, scored with Porter stemming, re-ranked by
  * (tag_match_count + title_match_count), then passed to diversify().
@@ -25,7 +25,8 @@ const BLOCKED_OBJECT_IDS = [
 ];
 
 const RETURN_LIMIT = 50;
-const FETCH_LIMIT = 250;
+// Candidates fetched per museum, so adding a museum doesn't shrink the others' share.
+const PER_MUSEUM_FETCH = 125;
 const DIVERSIFY_THRESHOLD = 10;
 
 // --- title keyword stemming -------------------------------------------------
@@ -269,7 +270,7 @@ function buildQuery(filters, limit, museum = null) {
     const phs = filters.tags.map(() => '?').join(', ');
     tagMatchJoin = `
       LEFT JOIN (
-        SELECT object_id, COUNT(*) AS tag_match_count
+        SELECT object_id, COUNT(DISTINCT LOWER(tag)) AS tag_match_count
         FROM object_tags
         WHERE LOWER(tag) IN (${phs})
         GROUP BY object_id
@@ -342,6 +343,17 @@ function execQuery(db, sql, params) {
   return db.prepare(sql).all(params);
 }
 
+// Museums in the collection, read once from the database. The list only
+// changes when a pipeline adds a museum, and the server restarts after that.
+let _museums = null;
+function getMuseums(db) {
+  if (!_museums) {
+    _museums = db.prepare('SELECT DISTINCT museum FROM objects ORDER BY museum')
+      .all().map((r) => r.museum).filter(Boolean);
+  }
+  return _museums;
+}
+
 // --- main entry point -------------------------------------------------------
 
 /**
@@ -362,10 +374,9 @@ async function queryTheme(recipeInput, { limit = RETURN_LIMIT } = {}) {
   const { recipe } = validation;
   const { db } = await openDb();
 
-  // Museums in the collection. Each gets an equal share of the fetch budget
-  // so the larger Met collection doesn't crowd out AIC results.
-  const MUSEUMS = ['The Met', 'Art Institute of Chicago'];
-  const PER_MUSEUM_FETCH = Math.ceil(FETCH_LIMIT / MUSEUMS.length);
+  // Each museum gets the same number of candidates, so the larger Met
+  // collection doesn't crowd out the others.
+  const MUSEUMS = getMuseums(db);
 
   // 1. Primary: tag-match candidates — fetched per museum with equal caps.
   let tagRows = [];
@@ -451,7 +462,8 @@ async function queryTheme(recipeInput, { limit = RETURN_LIMIT } = {}) {
     count: diversified.length,
     results: diversified.map((row) => ({
       ...row,
-      tags: row.tags ? row.tags.split('|') : [],
+      // Older AIC rows store each tag several times; show each once.
+      tags: row.tags ? [...new Set(row.tags.split('|'))] : [],
       matchReason,
     })),
     warnings: validation.warnings || [],

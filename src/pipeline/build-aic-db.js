@@ -6,7 +6,8 @@
  *   - AIC object IDs are offset by 2,000,000 to avoid collision with Met IDs.
  *   - Image URLs are constructed from image_id at insert time — no separate
  *     enrichment step needed (unlike the Met pipeline).
- *   - Runs against the live moodboard.sqlite; idempotent (INSERT OR REPLACE).
+ *   - Runs against the live moodboard.sqlite; idempotent (INSERT OR REPLACE for
+ *     objects; each object's tags are cleared and re-inserted).
  *   - After this script, run extract-colors.js to extract colors from AIC images.
  *
  * Pagination: uses AIC's search API with search_after cursor to retrieve all
@@ -236,11 +237,15 @@ function prepareStatements(db) {
     )
   `);
 
+  // object_tags has no unique constraint, so INSERT OR IGNORE would never skip
+  // anything: each re-run used to add every tag again. Clearing an object's
+  // tags before re-inserting them keeps re-runs idempotent.
+  const deleteTags = db.prepare(`DELETE FROM object_tags WHERE object_id = ?`);
   const insertTag = db.prepare(
-    `INSERT OR IGNORE INTO object_tags (object_id, tag) VALUES (?, ?)`
+    `INSERT INTO object_tags (object_id, tag) VALUES (?, ?)`
   );
 
-  return { insertObj, insertTag };
+  return { insertObj, deleteTags, insertTag };
 }
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
@@ -253,13 +258,13 @@ async function main() {
   }
 
   // Open DB (unless test mode)
-  let db, insertObj, insertTag;
+  let db, insertObj, deleteTags, insertTag;
   if (!TEST) {
     db = new DatabaseSync(DB_PATH, { timeout: 60000 });
     db.exec('PRAGMA busy_timeout = 60000;');
     db.exec('PRAGMA journal_mode = WAL;');  // better write concurrency
     ensureMuseumColumn(db);
-    ({ insertObj, insertTag } = prepareStatements(db));
+    ({ insertObj, deleteTags, insertTag } = prepareStatements(db));
     console.log(`  Writing to: ${DB_PATH}\n`);
   }
 
@@ -315,6 +320,7 @@ async function main() {
           row.is_highlight, row.is_public_domain, row.link_resource, row.wikidata_url,
           row.primary_image, row.primary_image_small, row.museum,
         );
+        deleteTags.run(row.object_id);
         for (const tag of tags) {
           insertTag.run(row.object_id, tag);
         }
