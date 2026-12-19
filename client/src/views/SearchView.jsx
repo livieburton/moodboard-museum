@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import ThemePicker from '../components/ThemePicker';
 import ArtworkCard from '../components/ArtworkCard';
+import FeaturedThumbs from '../components/FeaturedThumbs';
 import { listThemes, queryTheme, searchFreeText, searchByColor, searchByMultipleColors } from '../api';
 import useIsMobile from '../hooks/useIsMobile';
 import { SURPRISE_SEARCHES, SURPRISE_STORIES } from '../surpriseSearches';
@@ -652,17 +653,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
                   className="in-the-air__row"
                   onClick={() => handleSelectTheme(item.slug)}
                 >
-                  <div className="in-the-air__mosaic">
-                    {(featuredImages[item.slug] || []).map((artwork) => (
-                      <div key={artwork.object_id} className="in-the-air__mosaic-cell">
-                        <img
-                          src={artwork.image}
-                          alt=""
-                          className="in-the-air__mosaic-img"
-                        />
-                      </div>
-                    ))}
-                  </div>
+                  <FeaturedThumbs works={featuredImages[item.slug]} />
                   <div className="in-the-air__text">
                     <div className="in-the-air__label">{item.label}</div>
                     <p className="in-the-air__sub">{item.description}</p>
