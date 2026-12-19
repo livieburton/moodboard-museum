@@ -170,6 +170,10 @@ After any update, re-run `npm run extract-colors` to process any newly added ima
 
 Every artwork card links back to its full record on the source museum's site. The moodboard export overlays each image with a gradient-backed credit line showing the title, artist name, and museum — rendered at export time so the attribution travels with the image. The museum name comes from each object's `museum` column.
 
+## Analytics
+
+The site counts page views and searches with [GoatCounter](https://www.goatcounter.com), without cookies.
+
 ## Data sources
 
 - **[Metropolitan Museum of Art](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access)** — Open Access collection, CC0. ~248,000 public domain works from the bulk CSV. The Met asks that reproductions include a credit line linking back to the original object page — this site does so on every result card and in moodboard exports.
