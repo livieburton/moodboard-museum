@@ -58,11 +58,6 @@ export default function AboutPage() {
         <p className="about-hero__byline">Curated by Olivia Burton</p>
       </div>
 
-      <blockquote className="about-quote">
-        AI shows you what the internet <em>thinks</em> cottagecore looks like.
-        Moodboard Museum shows you where cottagecore <em>came from.</em>
-      </blockquote>
-
       {sections.map(({ mark, title, body }) => (
         <div key={mark} className="about-section">
           <div className="about-section__head">
