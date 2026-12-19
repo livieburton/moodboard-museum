@@ -42,7 +42,7 @@ export default function AboutPage() {
     {
       mark: 'VI',
       title: 'Pardon our dust',
-      body: 'I\'m working on expanding the archive with more collections and capabilities — stay tuned!',
+      body: 'I\'m working on expanding the archive with more collections and capabilities. Stay tuned!',
     },
     {
       mark: 'VII',
