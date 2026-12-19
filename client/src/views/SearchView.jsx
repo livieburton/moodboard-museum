@@ -5,6 +5,7 @@ import ArtworkCard from '../components/ArtworkCard';
 import FeaturedThumbs from '../components/FeaturedThumbs';
 import { listThemes, queryTheme, searchFreeText, searchByColor, searchByMultipleColors } from '../api';
 import useIsMobile from '../hooks/useIsMobile';
+import { trackEvent } from '../track';
 import { SURPRISE_SEARCHES, SURPRISE_STORIES } from '../surpriseSearches';
 
 const COLOR_DEBOUNCE_MS = 400;
@@ -102,8 +103,9 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     return () => clearInterval(interval);
   }, [isMobile]);
 
-  async function handleSelectTheme(slug) {
+  async function handleSelectTheme(slug, kind = 'collection') {
     const theme = [...themes, ...SURPRISE_STORIES].find((t) => t.slug === slug);
+    trackEvent(kind, theme?.label || slug);
     if (theme && onTitleChange) onTitleChange(theme.label);
     setActiveSlug(slug);
     setSearchInput('');
@@ -123,11 +125,12 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     }
   }
 
-  async function handleSearch(e, directQuery) {
+  async function handleSearch(e, directQuery, kind = 'search') {
     if (e && e.preventDefault) e.preventDefault();
     const q = (directQuery !== undefined ? directQuery : searchInput).trim();
     if (!q || loading || searchInFlight.current) return;
     searchInFlight.current = true;
+    trackEvent(kind, q);
     if (onTitleChange) onTitleChange(q);
     setActiveSlug(null);
     setLoading(true);
@@ -140,6 +143,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     try {
       const data = await searchFreeText(q);
       setResults(data.results);
+      if (data.results.length === 0) trackEvent('no results', q);
       setMatchReason(data.matchReason);
       setShowNotice(data.showNotice === true);
     } catch (err) {
@@ -160,10 +164,10 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     const pick = options[Math.floor(Math.random() * options.length)];
     lastSurprise.current = pick.key;
     if (pick.slug) {
-      handleSelectTheme(pick.slug);
+      handleSelectTheme(pick.slug, 'surprise');
     } else {
       setSearchInput(pick.key);
-      handleSearch(null, pick.key);
+      handleSearch(null, pick.key, 'surprise');
     }
   }
 
@@ -205,6 +209,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     }
     setSelectedColors(updated);
     setColorTextInput('');
+    if (!exists) trackEvent('color', label);
     if (updated.length === 0) {
       setResults(null);
       setShowNotice(false);
@@ -226,6 +231,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     e.preventDefault();
     const q = colorTextInput.trim();
     if (!q || loading) return;
+    trackEvent('color', q);
     if (onTitleChange) onTitleChange(q);
     setActiveSlug(null);
     setLoading(true);
