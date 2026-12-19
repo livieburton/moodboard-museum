@@ -4,7 +4,7 @@ import ThemePicker from '../components/ThemePicker';
 import ArtworkCard from '../components/ArtworkCard';
 import { listThemes, queryTheme, searchFreeText, searchByColor, searchByMultipleColors } from '../api';
 import useIsMobile from '../hooks/useIsMobile';
-import { SURPRISE_SEARCHES } from '../surpriseSearches';
+import { SURPRISE_SEARCHES, SURPRISE_STORIES } from '../surpriseSearches';
 
 const COLOR_DEBOUNCE_MS = 400;
 
@@ -105,7 +105,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
   }, [isMobile]);
 
   async function handleSelectTheme(slug) {
-    const theme = themes.find((t) => t.slug === slug);
+    const theme = [...themes, ...SURPRISE_STORIES].find((t) => t.slug === slug);
     if (theme && onTitleChange) onTitleChange(theme.label);
     setActiveSlug(slug);
     setSearchInput('');
@@ -156,7 +156,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
   function handleSurprise() {
     if (loading) return;
     const options = [
-      ...themes.map((t) => ({ key: t.label, slug: t.slug })),
+      ...[...themes, ...SURPRISE_STORIES].map((t) => ({ key: t.label, slug: t.slug })),
       ...SURPRISE_SEARCHES.map((q) => ({ key: q })),
     ].filter((o) => o.key !== lastSurprise.current);
     const pick = options[Math.floor(Math.random() * options.length)];
@@ -317,6 +317,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     inTheAirArtworks.slice(i * 3, i * 3 + 3)
   );
 
+  const activeLabel = [...themes, ...SURPRISE_STORIES].find((t) => t.slug === activeSlug)?.label;
   const isIdle = !loading && results === null && !error;
 
   return (
@@ -331,7 +332,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
           <div className="mobile-results-bar__chip">
             <span className="mobile-results-bar__icon">⌕</span>
             <span className="mobile-results-bar__query">
-              {activeSlug ? themes.find((t) => t.slug === activeSlug)?.label : searchInput || colorTextInput || selectedColors.map(c => c.label).join(' + ')}
+              {activeSlug ? activeLabel : searchInput || colorTextInput || selectedColors.map(c => c.label).join(' + ')}
             </span>
             <button className="mobile-results-bar__clear" onClick={handleClear} aria-label="Clear search">×</button>
           </div>
@@ -545,7 +546,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
         <>
           {activeSlug && (
             <h2 className="results-theme-heading">
-              {themes.find((t) => t.slug === activeSlug)?.label}
+              {activeLabel}
             </h2>
           )}
           {matchReason && (

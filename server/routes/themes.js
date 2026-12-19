@@ -1,6 +1,7 @@
 const express = require('express');
 const { queryTheme } = require('../../src/themes/query');
 const { EXAMPLE_RECIPES } = require('../../src/themes/theme-recipe');
+const { STORY_RECIPES } = require('../../src/themes/story-recipes');
 const { reRankByColor } = require('../../src/search/color-search');
 
 const router = express.Router();
@@ -18,7 +19,8 @@ router.get('/', (_req, res) => {
 
 router.get('/:slug', async (req, res) => {
   const { slug } = req.params;
-  const recipe = EXAMPLE_RECIPES[slug];
+  // Story recipes back the "Surprise me" button and aren't in the list above.
+  const recipe = EXAMPLE_RECIPES[slug] || STORY_RECIPES[slug];
   if (!recipe) {
     return res.status(404).json({ error: `Unknown theme: ${slug}` });
   }
