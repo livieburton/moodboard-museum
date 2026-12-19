@@ -238,18 +238,13 @@ body {
   margin-bottom: 30px;
 }
 
-.hero__intro {
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 1.45rem;
-  font-weight: 600;
-  font-style: normal;
+.hero__tagline {
+  font-family: var(--serif-body);
+  font-size: 28px;
+  font-weight: 400;
+  font-style: italic;
+  line-height: 1.3;
   color: var(--text);
-  line-height: 1.7;
-  margin: 0;
-}
-
-.hero__intro + .hero__intro {
-  margin-top: 0.75rem;
 }
 
 .hero__cta-text {
@@ -608,13 +603,14 @@ body {
 }
 
 .theme-pill {
-  padding: 8px 16px;
-  border: 1px solid var(--border);
+  padding: 9px 18px;
+  border: 1px solid var(--hair);
   background: var(--surface);
-  color: var(--text-secondary);
+  color: var(--text);
   font-family: var(--serif-body);
-  font-style: italic;
-  font-size: 15px;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.2;
   letter-spacing: 0.01em;
   cursor: pointer;
   border-radius: 0;
@@ -629,7 +625,6 @@ body {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
-  font-style: normal;
 }
 
 /* ── Curated color swatches ── */
@@ -1516,9 +1511,6 @@ body {
     margin-bottom: 1.25rem;
   }
 
-  .hero__intro {
-    font-size: 1rem;
-  }
 
   /* Search view: banner handles top spacing; FAB adds bottom padding */
   .search-view {
@@ -1602,9 +1594,6 @@ body {
   }
 
   /* Hero intro secondary beat: slightly smaller on mobile */
-  .hero__intro-secondary {
-    font-size: 0.9rem;
-  }
 
   /* About link in header: collapse to icon on very small screens */
   .app-header__about-link {
