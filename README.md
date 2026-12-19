@@ -2,7 +2,7 @@
 
 CC0 art from the world's great museums, organized by aesthetic.
 
-**[Live demo](#)** · Built with Node.js, React, SQLite, and the Anthropic API
+**[Live demo](https://moodboardmuseum.com)** · Built with Node.js, React, SQLite, and the Anthropic API
 
 ---
 
