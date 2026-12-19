@@ -1647,7 +1647,6 @@ body {
 
   /* ── Mobile: hide desktop chrome ── */
   .app-header,
-  .app-footer,
   .explore-banner,
   .fab-stack { display: none !important; }
 
@@ -1748,7 +1747,8 @@ body {
   }
 
   /* ── Search view: clean single rule on mobile ── */
-  .search-view { padding: 20px 20px 120px; }
+  .search-view { padding: 20px 20px 40px; }
+  main + .app-footer { margin: 0 42px; padding: 28px 0 40px; }
 
   /* ── Mobile explore idle ── */
   .explore-idle { display: none; }
@@ -2109,7 +2109,6 @@ body {
 .in-the-air__label {
   font-family: var(--serif);
   font-size: 22px;
-  font-style: italic;
   color: var(--text);
   margin-bottom: 2px;
   line-height: 1.1;

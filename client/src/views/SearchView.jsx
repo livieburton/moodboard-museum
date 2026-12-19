@@ -66,7 +66,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
   const [hexInput, setHexInput] = useState('');
   const [hexError, setHexError] = useState(false);
   const [displayCount, setDisplayCount] = useState(48);
-  const [inTheAirArtworks, setInTheAirArtworks] = useState([]);
+  const [featuredImages, setFeaturedImages] = useState({}); // slug -> [{object_id, image}]
   const [exampleIdx, setExampleIdx] = useState(0);
   const [exampleVisible, setExampleVisible] = useState(true);
 
@@ -83,13 +83,16 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
       .catch((err) => console.error('Failed to load themes:', err));
   }, []);
 
-  // Fetch sample artworks for "In the air" mini-mosaics
+  // Pictures beside the featured collections (mobile), drawn from each collection
   useEffect(() => {
-    fetch('/api/random?limit=9')
-      .then((r) => r.json())
-      .then((data) => setInTheAirArtworks(data.results || []))
-      .catch(() => {});
-  }, []);
+    if (!isMobile) return;
+    IN_THE_AIR.forEach(({ slug }) => {
+      fetch(`/api/themes/${slug}/preview`)
+        .then((r) => r.json())
+        .then((data) => setFeaturedImages((prev) => ({ ...prev, [slug]: data.results || [] })))
+        .catch(() => {});
+    });
+  }, [isMobile]);
 
   // Cycle through placeholder examples on mobile
   useEffect(() => {
@@ -311,11 +314,6 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     setHexError(false);
     setColorMatchMode('any');
   }
-
-  // Split random artworks into 3 groups for "In the air" mosaics
-  const inTheAirGroups = IN_THE_AIR.map((_, i) =>
-    inTheAirArtworks.slice(i * 3, i * 3 + 3)
-  );
 
   const activeLabel = [...themes, ...SURPRISE_STORIES].find((t) => t.slug === activeSlug)?.label;
   const isIdle = !loading && results === null && !error;
@@ -659,10 +657,10 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
                   onClick={() => handleSelectTheme(item.slug) || handleSearch(null, item.label)}
                 >
                   <div className="in-the-air__mosaic">
-                    {inTheAirGroups[i].map((artwork, j) => (
-                      <div key={j} className="in-the-air__mosaic-cell">
+                    {(featuredImages[item.slug] || []).map((artwork) => (
+                      <div key={artwork.object_id} className="in-the-air__mosaic-cell">
                         <img
-                          src={artwork.primary_image_small || artwork.primary_image}
+                          src={artwork.image}
                           alt=""
                           className="in-the-air__mosaic-img"
                         />

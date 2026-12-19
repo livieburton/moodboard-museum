@@ -17,6 +17,33 @@ router.get('/', (_req, res) => {
   res.json(themes);
 });
 
+// Three works per collection, for the small pictures on the mobile homepage.
+// Kept for an hour so each visit doesn't rerun the full query.
+const PREVIEW_TTL = 60 * 60 * 1000;
+const previews = new Map(); // slug -> { at, results }
+
+router.get('/:slug/preview', async (req, res) => {
+  const { slug } = req.params;
+  const recipe = Object.hasOwn(EXAMPLE_RECIPES, slug) ? EXAMPLE_RECIPES[slug] : null;
+  if (!recipe) return res.status(404).json({ error: `Unknown theme: ${slug}` });
+
+  const cached = previews.get(slug);
+  if (cached && Date.now() - cached.at < PREVIEW_TTL) return res.json({ results: cached.results });
+
+  try {
+    const { results: rows } = await queryTheme({ ...recipe, sensitiveTopic: false }, { limit: 30 });
+    const results = rows
+      .filter((r) => r.is_public_domain === 1 && (r.primary_image_small || r.primary_image))
+      .slice(0, 3)
+      .map((r) => ({ object_id: r.object_id, image: r.primary_image_small || r.primary_image }));
+    previews.set(slug, { at: Date.now(), results });
+    res.json({ results });
+  } catch (err) {
+    console.error(`[themes/${slug}/preview]`, err.message);
+    res.status(500).json({ error: 'Query failed.' });
+  }
+});
+
 router.get('/:slug', async (req, res) => {
   const { slug } = req.params;
   // Story recipes back the "Surprise me" button and aren't in the list above.
