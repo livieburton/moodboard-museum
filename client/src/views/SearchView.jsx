@@ -4,6 +4,7 @@ import ThemePicker from '../components/ThemePicker';
 import ArtworkCard from '../components/ArtworkCard';
 import { listThemes, queryTheme, searchFreeText, searchByColor, searchByMultipleColors } from '../api';
 import useIsMobile from '../hooks/useIsMobile';
+import { SURPRISE_SEARCHES } from '../surpriseSearches';
 
 const COLOR_DEBOUNCE_MS = 400;
 
@@ -72,6 +73,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
   const inputRef = useRef(null);
   const nativeColorRef = useRef(null);
   const searchInFlight = useRef(false);
+  const lastSurprise = useRef(null);
   const colorDebounceRef = useRef(null);
   const colorSearchInFlight = useRef(false);
 
@@ -147,6 +149,23 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     } finally {
       setLoading(false);
       searchInFlight.current = false;
+    }
+  }
+
+  // Pick a curated collection or a hand-picked search, never the same one twice in a row.
+  function handleSurprise() {
+    if (loading) return;
+    const options = [
+      ...themes.map((t) => ({ key: t.label, slug: t.slug })),
+      ...SURPRISE_SEARCHES.map((q) => ({ key: q })),
+    ].filter((o) => o.key !== lastSurprise.current);
+    const pick = options[Math.floor(Math.random() * options.length)];
+    lastSurprise.current = pick.key;
+    if (pick.slug) {
+      handleSelectTheme(pick.slug);
+    } else {
+      setSearchInput(pick.key);
+      handleSearch(null, pick.key);
     }
   }
 
@@ -342,6 +361,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
           </div>
 
           {!colorMode ? (
+            <>
             <form className="search-row" onSubmit={handleSearch}>
               {isMobile && searchInput === '' && (
                 <span className={`search-row__example${exampleVisible ? ' search-row__example--visible' : ''}`}>
@@ -362,6 +382,10 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
                 {loading && !activeSlug ? 'Searching…' : 'Search'}
               </button>
             </form>
+            <button className="surprise-btn" type="button" onClick={handleSurprise} disabled={loading}>
+              Surprise me
+            </button>
+            </>
           ) : (
             <div className="color-search-section">
               {/* Hint + selection count — above search bar */}
@@ -654,6 +678,20 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
               </div>
             ))}
           </div>
+          {themes.length > 0 && (
+            <div className="more-collections">
+              <span className="mm-smallcaps mm-smallcaps--wide mm-smallcaps--accent">More Collections</span>
+              <div className="more-collections__grid">
+                {themes
+                  .filter((t) => !IN_THE_AIR.some((f) => f.slug === t.slug))
+                  .map((t) => (
+                    <button key={t.slug} className="more-collections__item" onClick={() => handleSelectTheme(t.slug)}>
+                      {t.label}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </main>
