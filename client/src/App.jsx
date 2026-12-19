@@ -8,6 +8,7 @@ import MoodboardPanel from './components/MoodboardPanel';
 import MobileTabBar from './components/MobileTabBar';
 import ExploreBanner from './components/ExploreBanner';
 import useIsMobile from './hooks/useIsMobile';
+import usePageTracking from './hooks/usePageTracking';
 
 function AppShell() {
   const location = useLocation();
@@ -15,6 +16,7 @@ function AppShell() {
   const isExplore = location.pathname === '/explore';
   const isAbout = location.pathname === '/about';
   const isMobile = useIsMobile();
+  usePageTracking();
 
   const [moodboard, setMoodboard] = useState([]);
   const [panelOpen, setPanelOpen] = useState(false);
