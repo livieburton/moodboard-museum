@@ -81,15 +81,7 @@ export default function HeroPage() {
       <div className="hero-content hero-content--desktop">
         <div className="hero-card">
           <img src="/logo1.svg" alt="Moodboard Museum" className="hero__logo" />
-          <p style={{ whiteSpace: 'pre-line', fontSize: 22, lineHeight: 1.55,
-                     fontFamily: 'var(--serif-body)', fontWeight: 500, color: 'var(--text)' }}>
-            Every aesthetic has a visual history,{'\n'}and much of it is stored in museums.{'\n'}
-            <em>Moodboard Museum</em> helps you find it.
-          </p>
-          <p style={{ marginTop: 14, fontSize: 19, fontStyle: 'italic',
-                     fontFamily: 'var(--serif-body)', color: 'var(--text-secondary)' }}>
-            Get inspired by something human.
-          </p>
+          <p className="hero__tagline">Get inspired by something human.</p>
           <button className="hero__cta-text" onClick={() => navigate('/explore')}>
             Enter the archive <span aria-hidden>→</span>
           </button>
