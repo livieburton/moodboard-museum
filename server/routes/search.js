@@ -27,11 +27,11 @@ async function inferColorFromPhrase(phrase) {
 
 const limiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
-  max: 10,
+  max: 20,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
-    error: 'You\'ve used all 10 free searches for this hour. Try again later, or pick a curated theme.',
+    error: 'You\'ve used all 20 free searches for this hour. Try again later, or pick a curated theme.',
   },
 });
 
