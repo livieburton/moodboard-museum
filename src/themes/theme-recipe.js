@@ -242,6 +242,45 @@ const EXAMPLE_RECIPES = {
     source: 'curated',
   },
 
+  'yuletide': {
+    label: 'Yuletide',
+    description: 'Christmas trees, Santa Claus, the Nativity, and the Magi.',
+    filters: {
+      tags: ['Christmas', 'Nativity', 'Adoration of the Magi', 'Santa Claus'],
+      excludeTags: ['Crucifixion', 'Death', 'Lamentation', 'Entombment', 'Satire', 'Caricature', 'Actresses', 'Baseball'],
+      // Christmas works match several of these, so they rank above the many Nativity scenes.
+      titleKeywords: ['christmas', 'merry christmas', 'christmas tree', 'christmas eve', 'santa claus', 'mistletoe'],
+    },
+    rationale: ['Christmas trees, cards, and Santa Claus', 'Scenes of the Nativity, the Magi, and the Shepherds'],
+    source: 'curated',
+  },
+
+  'new-years': {
+    label: "New Year's",
+    description: 'New Year greetings, fireworks, and banquets.',
+    filters: {
+      tags: ['Fireworks', 'Banquets'],
+      excludeTags: ['Last Supper', 'Christ', 'Death', 'Satire', 'Caricature', 'Politics', 'Baseball', 'Battles', 'Military', 'Weapons', 'lithograph'],
+      titleKeywords: ['new year', 'happy new year', 'new year greeting', 'new year eve', 'fireworks', 'firework', 'surimono'],
+    },
+    rationale: ['New Year cards and Japanese New Year prints', 'Fireworks and banquets'],
+    source: 'curated',
+  },
+
+  'first-snow': {
+    label: 'First Snow',
+    description: 'Snowfall, frozen rivers, skaters, and winter light.',
+    colorHex: '#C9D6DF',
+    filters: {
+      classifications: ['Paintings', 'Prints', 'Drawings', 'Photographs'],
+      tags: ['Snow', 'Winter', 'Ice Skating'],
+      excludeTags: ['American Civil War', 'Battles', 'Soldiers', 'Military', 'Death', 'Satire', 'Caricature', 'Actresses', 'Baseball'],
+      titleKeywords: ['snow', 'snowy', 'winter', 'skating', 'skaters', 'sleigh', 'frost', 'frozen'],
+    },
+    rationale: ['Tagged with Snow, Winter, or Ice Skating', 'Titles that mention snow, frost, or skating'],
+    source: 'curated',
+  },
+
   'goblincore': {
     label: 'Goblincore',
     description: 'Mossy, fungal, feral — the beauty of overlooked natural things.',

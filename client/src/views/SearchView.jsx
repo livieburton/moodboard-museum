@@ -29,12 +29,6 @@ const SEARCH_EXAMPLES = [
   'Dark academia', 'Moonlit', 'Overgrown', 'Autumnal',
 ];
 
-const IN_THE_AIR = [
-  { slug: 'cottagecore',   label: 'Cottagecore',   sub: 'Pastoral calm — landscapes, flowers, rural life.' },
-  { slug: 'dark-academia', label: 'Dark Academia',  sub: 'Moody scholarship — old portraits, books, shadowed interiors.' },
-  { slug: 'witchy',        label: 'Witchy',         sub: 'Candles, herbs, moons, and the occult.' },
-];
-
 function getTextColor(hex) {
   const r = parseInt(hex.slice(1, 3), 16);
   const g = parseInt(hex.slice(3, 5), 16);
@@ -86,13 +80,13 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
   // Pictures beside the featured collections (mobile), drawn from each collection
   useEffect(() => {
     if (!isMobile) return;
-    IN_THE_AIR.forEach(({ slug }) => {
+    themes.filter((t) => t.featured).forEach(({ slug }) => {
       fetch(`/api/themes/${slug}/preview`)
         .then((r) => r.json())
         .then((data) => setFeaturedImages((prev) => ({ ...prev, [slug]: data.results || [] })))
         .catch(() => {});
     });
-  }, [isMobile]);
+  }, [isMobile, themes]);
 
   // Cycle through placeholder examples on mobile
   useEffect(() => {
@@ -315,6 +309,8 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
     setColorMatchMode('any');
   }
 
+  // This month's featured collections (see src/themes/calendar.js)
+  const featured = themes.filter((t) => t.featured).sort((a, b) => a.featured - b.featured);
   const activeLabel = [...themes, ...SURPRISE_STORIES].find((t) => t.slug === activeSlug)?.label;
   const isIdle = !loading && results === null && !error;
 
@@ -650,11 +646,11 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
             <span className="mm-smallcaps mm-smallcaps--wide mm-smallcaps--accent">Curated Collections</span>
           </div>
           <div className="in-the-air">
-            {IN_THE_AIR.map((item, i) => (
+            {featured.map((item, i) => (
               <div key={item.slug}>
                 <button
                   className="in-the-air__row"
-                  onClick={() => handleSelectTheme(item.slug) || handleSearch(null, item.label)}
+                  onClick={() => handleSelectTheme(item.slug)}
                 >
                   <div className="in-the-air__mosaic">
                     {(featuredImages[item.slug] || []).map((artwork) => (
@@ -669,11 +665,11 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
                   </div>
                   <div className="in-the-air__text">
                     <div className="in-the-air__label">{item.label}</div>
-                    <p className="in-the-air__sub">{item.sub}</p>
+                    <p className="in-the-air__sub">{item.description}</p>
                   </div>
                   <span className="in-the-air__arrow">→</span>
                 </button>
-                {i < IN_THE_AIR.length - 1 && <div className="in-the-air__divider" />}
+                {i < featured.length - 1 && <div className="in-the-air__divider" />}
               </div>
             ))}
           </div>
@@ -682,7 +678,7 @@ export default function SearchView({ onAddToMoodboard, moodboard = [], onTitleCh
               <span className="mm-smallcaps mm-smallcaps--wide mm-smallcaps--accent">More Collections</span>
               <div className="more-collections__grid">
                 {themes
-                  .filter((t) => !IN_THE_AIR.some((f) => f.slug === t.slug))
+                  .filter((t) => !t.featured)
                   .map((t) => (
                     <button key={t.slug} className="more-collections__item" onClick={() => handleSelectTheme(t.slug)}>
                       {t.label}

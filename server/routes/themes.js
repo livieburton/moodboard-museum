@@ -2,16 +2,21 @@ const express = require('express');
 const { queryTheme } = require('../../src/themes/query');
 const { EXAMPLE_RECIPES } = require('../../src/themes/theme-recipe');
 const { STORY_RECIPES } = require('../../src/themes/story-recipes');
+const { FEATURED, currentMonth, isListed } = require('../../src/themes/calendar');
 const { reRankByColor } = require('../../src/search/color-search');
 
 const router = express.Router();
 
 router.get('/', (_req, res) => {
+  const month = currentMonth();
   const themes = Object.entries(EXAMPLE_RECIPES)
+    .filter(([slug]) => isListed(slug, month))
     .map(([slug, recipe]) => ({
       slug,
       label: recipe.label,
       description: recipe.description || null,
+      // Position among this month's featured collections, or null.
+      featured: FEATURED[month].includes(slug) ? FEATURED[month].indexOf(slug) + 1 : null,
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
   res.json(themes);
