@@ -228,6 +228,20 @@ const EXAMPLE_RECIPES = {
     source: 'curated',
   },
 
+  'true-love': {
+    label: 'True Love',
+    description: 'Love letters, courtship, stolen kisses, and valentines.',
+    filters: {
+      tags: ['Lovers', 'Courtship', 'Valentine', 'Hearts', 'Kissing'],
+      excludeTags: ['Female Nudes', 'Male Nudes', 'Nudes', 'Death', 'Satire', 'Caricature', 'Politics',
+        'Suffering', 'Adam', 'Eve', 'Christ', 'Virgin Mary', 'Saints', 'Satyrs', 'Actresses', 'Baseball', 'Prostitutes', 'Dwarfs'],
+      titleKeywords: ['valentine', 'lovers', 'kiss', 'love letter', 'courtship',
+        'serenade', 'garden love', 'pledge love', 'romeo juliet', 'cupid psyche'],
+    },
+    rationale: ['Tagged with Lovers, Courtship, or Valentine', 'Titles that mention lovers, kisses, love letters, or valentines'],
+    source: 'curated',
+  },
+
   'goblincore': {
     label: 'Goblincore',
     description: 'Mossy, fungal, feral — the beauty of overlooked natural things.',
